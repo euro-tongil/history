@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { liveReport, readOnlyClient } from "../migration/live.js";
+
+function project({ editRecord = false, replaceUpload = false } = {}) {
+  let recordsRead = 0;
+  let uploadsRead = 0;
+  return {
+    site: { find: async () => ({ name: "Test", id: "1" }) },
+    items: {
+      async *listPagedIterator({ version }) {
+        assert.equal(version, "current");
+        recordsRead++;
+        yield {
+          id: "page",
+          meta: { current_version: editRecord && recordsRead > 1 ? "3" : "2" },
+        };
+      },
+    },
+    uploads: {
+      async *listPagedIterator() {
+        uploadsRead++;
+        yield {
+          id: "icon",
+          updated_at: "time",
+          md5: replaceUpload && uploadsRead > 1 ? "new" : "original",
+        };
+      },
+    },
+  };
+}
+
+const snapshot = {
+  "index.html": {
+    id: "page",
+    importedVersion: "1",
+    importedSha256: "0".repeat(64),
+    currentVersion: "1",
+  },
+  "assets/ffwp2.ico": {
+    id: "icon",
+    importedVersion: "time:original",
+    importedSha256: "0".repeat(64),
+  },
+};
+
+test("live dry run checks versions instead of trusting a stale snapshot", async () => {
+  const result = await liveReport(snapshot, project());
+  assert.deepEqual(result.verification, {
+    records: 1,
+    uploads: 1,
+    versionsUnchanged: true,
+  });
+  assert.equal(result.changes.conflicts[0].currentVersion, "2");
+  assert.equal(result.changes.updates[0].id, "icon");
+  assert.equal(snapshot["index.html"].currentVersion, "1");
+});
+
+test("incomplete mappings and concurrent CMS changes stop the report", async () => {
+  await assert.rejects(liveReport({}, project()), /Unmapped CMS content/);
+  await assert.rejects(
+    liveReport(snapshot, project({ editRecord: true })),
+    /versions changed/,
+  );
+  await assert.rejects(
+    liveReport(snapshot, project({ replaceUpload: true })),
+    /versions changed/,
+  );
+});
+
+test("management client blocks writes before sending any request", async () => {
+  const methods = [];
+  const client = readOnlyClient("test", async (_url, options) => {
+    methods.push(options.method);
+    return Response.json({
+      data: { id: "1", type: "site", attributes: { name: "Test" } },
+    });
+  });
+  assert.equal((await client.site.find()).name, "Test");
+  await assert.rejects(
+    client.items.create({ item_type: { id: "fake", type: "item_type" } }),
+    /only GET/,
+  );
+  assert.deepEqual(methods, ["GET"]);
+});
