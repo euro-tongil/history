@@ -89,6 +89,7 @@ function planChanges({ pages, uploads }, snapshot = {}, live) {
 function estimateUsage(pages, uploads) {
   const bytes = uploads.reduce((sum, item) => sum + item.bytes, 0);
   // https://www.datocms.com/pricing (Free plan). Use decimal MB and GB.
+  const monthlyLimitBytes = 10_000_000_000;
   return {
     records: {
       projected: pages.length,
@@ -102,7 +103,10 @@ function estimateUsage(pages, uploads) {
     },
     bandwidth: {
       bytesPerUncachedAssetFetch: bytes,
-      monthlyLimitBytes: 10_000_000_000,
+      monthlyLimitBytes,
+      maxMonthlyAssetTransfers: bytes
+        ? Math.floor(monthlyLimitBytes / bytes)
+        : null,
     },
     verifyAfterConversion: [
       "Check each record against 1 MB, 1,000 blocks and five nesting levels.",

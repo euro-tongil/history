@@ -33,7 +33,10 @@ Each page and upload uses its repository path as its identity. The report
 includes file hashes, anchors, original URLs, resolved paths and linked image
 destinations. It counts CSS backgrounds once in the image inventory. The
 [Free plan](https://www.datocms.com/pricing) projection assumes one record per
-page and one transfer of each asset per uncached build. Check actual usage and
+page and one transfer of each asset per uncached build. The monthly estimate
+divides the bandwidth allowance by the measured size of all assets, rounded
+down to whole transfers. API responses and other traffic reduce that ceiling.
+Check actual usage and
 [record limits](https://www.datocms.com/docs/content-modelling/record-block-limits-and-byte-size-limits)
 after conversion.
 

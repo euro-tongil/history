@@ -239,3 +239,9 @@ test("the summary distinguishes local downloads and flags monthly API limits", (
   assert.match(summary, /25,000 CMA/);
   assert.match(summary, /100,000 CDA/);
 });
+
+test("the monthly bandwidth estimate counts whole uncached asset transfers", () => {
+  // 118 transfers of 84,462,950 bytes fit in 10 GB. A 119th exceeds it.
+  assert.equal(result.freePlan.bandwidth.maxMonthlyAssetTransfers, 118);
+  assert.match(run("--dry-run"), /118 full asset transfers per month/);
+});

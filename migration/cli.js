@@ -51,6 +51,11 @@ function printSummary(result) {
   console.log(
     `  Assets per full uncached build: ${mb} MB (${bandwidth.monthlyLimitBytes / 1e9} GB monthly limit)`,
   );
+  if (bandwidth.maxMonthlyAssetTransfers !== null) {
+    console.log(
+      `  At most ${bandwidth.maxMonthlyAssetTransfers} full asset transfers per month before API responses and other traffic.`,
+    );
+  }
   if (records.exceeds || storageBytes.exceeds)
     console.log("  WARNING: Free plan exceeded");
   for (const check of verifyAfterConversion) console.log(`  ${check}`);
