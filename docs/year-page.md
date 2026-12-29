@@ -118,3 +118,52 @@ could save, reopen and publish a Year page in the DatoCMS editor.
   archive is unchanged.
 - Check actual records, collaborators, models, storage and bandwidth against
   the project's Free plan allowances, including the build requests.
+
+## Textfärg i 1944 års pilot
+
+I **Innehåll** kan du markera ett ord och välja **Röd**, **Grön**, **Blå**,
+**Magenta**, **Bladgrön**, **Lila** eller **Vinröd** i verktygsfältet.
+Håll pekaren över färgknapparna för att se namnen.
+
+- Ta bort färgen genom att markera ordet och klicka på den aktiva färgen.
+- Byt färg genom att först ta bort den gamla och sedan välja den nya.
+  Knapparna fungerar oberoende av varandra. Gör likadant för textstorlek.
+- Välj **Vänster**, **Centrerad** eller **Marginaljusterad** för ett stycke
+  eller en rubrik.
+
+### Kontroll som redaktör
+
+1. Öppna 1944 och markera bara **Gil** i **Seon Gil Choi**. Välj Röd.
+   Spara utkastet, öppna det igen och kontrollera att hela namnet fortfarande
+   är i fetstil och att varken de andra orden eller kommatecknet har ändrats.
+2. Kör `pnpm build` och kontrollera att utkastet inte syns på testsidan.
+   Publicera i DatoCMS, bygg igen och öppna `/history/years/1944.html`
+   via `pnpm preview`.
+3. Upprepa med ordet **tortyr** i länken i sista stycket. Lämna
+   utropstecknet utanför markeringen. Följ länken och jämför adressen
+   med originalet. Kontrollera att länken öppnas i en ny flik.
+4. Byt färg och ta sedan bort färgen på båda orden. Spara, öppna igen,
+   publicera och bygg om efter varje ändring. Kontrollera att originalet
+   är återställt.
+
+## Reproduce the 1944 pilot
+
+The [editor migration](../schema/1798584760_textFormatting.js) installs
+[Custom Text Styles 2.0.0](https://www.datocms.com/plugins/i/datocms-plugin-custom-text-styles)
+and configures the seven foreground marks, four sizes and three alignments.
+The approved pilot uses two-step recoloring. The plugin cannot enforce
+exclusive marks. If multiple colors remain, Astro uses the last stored color.
+The collaborator check above is still pending.
+
+`node migration/1944.js --dry-run` prints the intended record without CMS
+access. For an isolated fixture, pipe HTML containing a main element to
+`node migration/1944.js --sample`. With approval, `node migration/1944.js --write`
+uses the schema token to create and reopen a draft on project 241823, main.
+It skips an existing year and never publishes. This importer covers the prose
+pilot only. Repeatable updates and media import belong to the wider migration.
+
+The pilot is already published in DatoCMS. No GitHub Pages deployment ran.
+For subsequent inventory checks use
+`pnpm migrate --dry-run --live --snapshot .migration/snapshot.json`.
+The local snapshot maps years/1944.html to the imported record and version.
+Keep it when reconciling later edits. Run `pnpm build` after publication.

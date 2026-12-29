@@ -1,0 +1,15 @@
+---
+import { colors, sizes } from "../../formatting.js";
+const { node } = Astro.props;
+const { marks = [], value } = node;
+const classes = [colors, sizes].map(group =>
+  marks.findLast(mark => group.some(([id]) => id === mark))
+).filter(Boolean);
+const tags = ["emphasis", "strong", "underline"].filter(mark => marks.includes(mark));
+const [first, ...rest] = tags;
+const Tag = first === "emphasis" ? "em" : first === "underline" ? "u" : "strong";
+const lines = value.split("\n");
+---
+{first ? <Tag><Astro.self node={{value, marks:[...rest,...classes]}} /></Tag> :
+ classes.length ? <span class={classes.join(" ")}><Astro.self node={{value}} /></span> :
+ lines.map((line, i) => <>{i > 0 && <br />}{line}</>)}
