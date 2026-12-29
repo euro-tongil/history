@@ -19,7 +19,7 @@ function printSummary(result) {
     `Assets: ${counts.image} images (including ${counts.backgrounds} CSS backgrounds), ${counts.document} documents, ${counts.favicon} favicon`,
   );
   console.log(
-    `References: ${counts.linkedImages} linked images, ${counts.downloads} downloads, ${counts.external} external links`,
+    `References: ${counts.linkedImages} linked images, ${counts.downloads} local downloads, ${counts.external} external links`,
   );
   console.log(
     `Broken links: ${counts.missingLinks}. Missing images: ${counts.missingImages}.`,

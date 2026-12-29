@@ -19,7 +19,8 @@ pnpm test
 The command reads the archive locally and assumes an empty DatoCMS project by
 default. Offline runs make no network requests. There is no write mode. A successful
 run can still list missing references. Review the proposed repairs and the
-unresolved items separately. External links are recorded without fetching them.
+unresolved items separately. Downloads count local documents only. External links, including documents,
+are recorded without fetching them.
 
 Save the full report to a Git-ignored directory with these commands.
 

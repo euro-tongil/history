@@ -40,32 +40,6 @@ async function versions(client) {
   return { records, uploads };
 }
 
-function reconcile(archive, snapshot, current) {
-  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
-    throw new Error("Expected a JSON object keyed by source path");
-  }
-  const pages = new Set(archive.pages.map((item) => item.path));
-  const remaining = {
-    records: new Map(current.records),
-    uploads: new Map(current.uploads),
-  };
-  const entries = Object.create(null);
-  for (const [path, entry] of Object.entries(snapshot)) {
-    const source = pages.has(path) ? remaining.records : remaining.uploads;
-    const currentVersion = source.get(entry?.id);
-    if (!currentVersion)
-      throw new Error(`Missing or duplicate CMS mapping for ${path}`);
-    source.delete(entry.id);
-    entries[path] = { ...entry, currentVersion };
-  }
-  if (remaining.records.size || remaining.uploads.size) {
-    throw new Error(
-      "Unmapped CMS content. Supply a complete --snapshot to avoid duplicate creates.",
-    );
-  }
-  return entries;
-}
-
 export async function liveReport(
   snapshot = {},
   client = readOnlyClient(readToken()),
@@ -74,7 +48,7 @@ export async function liveReport(
     const site = await client.site.find();
     const before = await versions(client);
     const archive = inventory();
-    const result = report(archive, reconcile(archive, snapshot, before));
+    const result = report(archive, snapshot, before);
     const after = await versions(client);
     if (!isDeepStrictEqual(before, after)) {
       throw new Error(

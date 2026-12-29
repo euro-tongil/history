@@ -151,10 +151,33 @@ test("missing section anchors stay unresolved even on existing pages", (t) => {
   );
 });
 
-test("dry runs preserve a snapshot and protect edited CMS versions", (t) => {
+function snapshotPath(t) {
   const dir = mkdtempSync(join(tmpdir(), "archive-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const path = join(dir, "snapshot.json");
+  return join(dir, "snapshot.json");
+}
+
+test("a complete unchanged import skips every page and upload", (t) => {
+  const path = snapshotPath(t);
+  const snapshot = {};
+  for (const item of [...pages, ...uploads]) {
+    snapshot[item.path] = {
+      id: item.path,
+      importedSha256: item.sha256,
+      importedVersion: "1",
+      currentVersion: "1",
+    };
+  }
+  writeFileSync(path, JSON.stringify(snapshot));
+  const { changes } = JSON.parse(run("--dry-run", "--json", "--snapshot", path));
+  assert.equal(changes.skips.length, 541);
+  assert.deepEqual(changes.creates, []);
+  assert.deepEqual(changes.updates, []);
+  assert.deepEqual(changes.conflicts, []);
+});
+
+test("dry runs preserve a snapshot and protect edited CMS versions", (t) => {
+  const path = snapshotPath(t);
   const saved = {
     id: "index",
     importedSha256: pages[0].sha256,
@@ -194,9 +217,7 @@ test("dry runs preserve a snapshot and protect edited CMS versions", (t) => {
 });
 
 test("two sources cannot claim the same CMS record or upload", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "archive-ids-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const path = join(dir, "snapshot.json");
+  const path = snapshotPath(t);
   const saved = {
     id: "shared",
     importedSha256: "0".repeat(64),
@@ -210,4 +231,11 @@ test("two sources cannot claim the same CMS record or upload", (t) => {
     }));
     assert.throws(() => run("--dry-run", "--snapshot", path), /Duplicate CMS/);
   }
+});
+
+test("the summary distinguishes local downloads and flags monthly API limits", () => {
+  const summary = run("--dry-run");
+  assert.match(summary, /17 local downloads/);
+  assert.match(summary, /25,000 CMA/);
+  assert.match(summary, /100,000 CDA/);
 });

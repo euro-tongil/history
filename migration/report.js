@@ -32,40 +32,52 @@ function checkReferences({ pages, stylesheet }) {
 
 // The snapshot pairs the last successful import with the current CMS version.
 // A newer editorial version always takes precedence over local changes.
-function planChanges(items, snapshot) {
+function planChanges({ pages, uploads }, snapshot = {}, live) {
   const changes = { creates: [], updates: [], skips: [], conflicts: [] };
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
     throw new Error("Expected a JSON object keyed by source path");
   }
   const remaining = new Set(Object.keys(snapshot));
-  const recordIds = new Set();
-  const uploadIds = new Set();
-  for (const { path, sha256, kind } of items) {
-    if (!remaining.delete(path)) {
-      changes.creates.push(path);
-      continue;
+  function planCollection(items, versions) {
+    const ids = new Set();
+    for (const { path, sha256 } of items) {
+      if (!remaining.delete(path)) {
+        changes.creates.push(path);
+        continue;
+      }
+      const entry = snapshot[path] ?? {};
+      const { id, importedSha256, importedVersion } = entry;
+      const currentVersion = versions ? versions.get(id) : entry.currentVersion;
+      if (versions && !currentVersion) {
+        throw new Error(`Missing CMS mapping for ${path}`);
+      }
+      if (
+        ![id, importedSha256, importedVersion, currentVersion].every(
+          (value) => typeof value === "string" && value.trim(),
+        ) ||
+        !/^[a-f0-9]{64}$/.test(importedSha256)
+      ) {
+        throw new Error(`Invalid snapshot entry for ${path}`);
+      }
+      if (ids.has(id)) throw new Error(`Duplicate CMS mapping for ${path}`);
+      ids.add(id);
+      if (currentVersion !== importedVersion) {
+        changes.conflicts.push({ path, id, importedVersion, currentVersion });
+      } else if (sha256 === importedSha256) {
+        changes.skips.push({ path, id });
+      } else {
+        changes.updates.push({ path, id });
+      }
     }
-    const { id, importedSha256, importedVersion, currentVersion } =
-      snapshot[path] ?? {};
-    if (
-      ![id, importedSha256, importedVersion, currentVersion].every(
-        (value) => typeof value === "string" && value.trim(),
-      ) ||
-      !/^[a-f0-9]{64}$/.test(importedSha256)
-    ) {
-      throw new Error(`Invalid snapshot entry for ${path}`);
-    }
-    const ids = ["index", "year", "article"].includes(kind) ? recordIds : uploadIds;
-    if (ids.has(id)) throw new Error(`Duplicate CMS mapping for ${path}`);
-    ids.add(id);
-    if (currentVersion !== importedVersion) {
-      changes.conflicts.push({ path, id, importedVersion, currentVersion });
-    } else if (sha256 === importedSha256) {
-      changes.skips.push({ path, id });
-    } else {
-      changes.updates.push({ path, id });
+    if (versions && ids.size !== versions.size) {
+      throw new Error(
+        "Unmapped CMS content. Supply a complete --snapshot to avoid duplicate creates.",
+      );
     }
   }
+
+  planCollection(pages, live?.records);
+  planCollection(uploads, live?.uploads);
   if (remaining.size) {
     throw new Error(
       `Unknown source paths in snapshot: ${[...remaining].join(", ")}`,
@@ -96,11 +108,12 @@ function estimateUsage(pages, uploads) {
       "Check each record against 1 MB, 1,000 blocks and five nesting levels.",
       "Verify actual record counts and storage including generated thumbnails.",
       "Measure monthly traffic including API responses, build frequency and cache reuse.",
+      "Check monthly API calls against 25,000 CMA and 100,000 CDA requests.",
     ],
   };
 }
 
-export function report(archive, snapshot) {
+export function report(archive, snapshot, live = undefined) {
   const { pages, uploads, stylesheet } = archive;
   const items = [...pages, ...uploads];
   const counts = {
@@ -131,7 +144,7 @@ export function report(archive, snapshot) {
     mode: "dry-run",
     destination: snapshot === undefined ? "assumed empty" : "local snapshot",
     counts,
-    changes: planChanges(items, snapshot === undefined ? {} : snapshot),
+    changes: planChanges(archive, snapshot, live),
     repairs,
     unresolved,
     freePlan: estimateUsage(pages, uploads),
