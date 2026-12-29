@@ -90,12 +90,12 @@ function quota(projected, limit) {
   return { projected, limit, exceeds: projected > limit };
 }
 
-function estimateUsage(pages, uploads) {
+function estimateUsage(pages, uploads, migrationCount = 0) {
   const bytes = uploads.reduce((sum, item) => sum + item.bytes, 0);
   // https://www.datocms.com/pricing (Free plan). Use decimal MB and GB.
   const monthlyLimitBytes = 10_000_000_000;
   return {
-    records: quota(pages.length, 300),
+    records: quota(pages.length + migrationCount, 300),
     storageBytes: quota(bytes, 200_000_000),
     bandwidth: {
       bytesPerUncachedAssetFetch: bytes,
@@ -147,7 +147,7 @@ export function report(archive, snapshot, live = undefined) {
     changes: planChanges(archive, snapshot, live),
     repairs,
     unresolved,
-    freePlan: estimateUsage(pages, uploads),
+    freePlan: estimateUsage(pages, uploads, live?.migrations?.size),
     ...archive,
   };
 }

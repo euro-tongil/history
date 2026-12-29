@@ -18,8 +18,7 @@ pnpm test
 The Year page tests capture the migration's CMA requests locally and run Astro
 against simulated CDA responses in a temporary directory. They need no tokens.
 They verify the schema payload, published-only requests, generated files,
-links, typography assets and absence of credentials. Only the live editor can
-confirm that DatoCMS accepts the schema and enforces the validators.
+links, typography assets and absence of credentials. Live checks confirm that DatoCMS accepts the schema and enforces uniqueness.
 
 ### Inspect the schema without changing it
 
@@ -39,9 +38,8 @@ explicit approval before modifying the primary schema, inviting anyone or
 publishing content.
 
 The CLI creates a hidden tracking model and one `schema_migration` record per
-migration. Allow for those records in the Free plan budget. The archive dry run
-in #5 currently rejects unmapped records. Account for migration tracking
-records separately before using that comparison on a migrated project.
+migration. Allow for those records in the Free plan budget. The live archive dry run counts these records toward the plan and checks
+their versions without requiring a source page mapping.
 
 ### Build after publication
 
@@ -73,7 +71,34 @@ Neither command deploys anything. Stop the local server with
 5. Publicera när texten är klar. Om du sparar fler ändringar som utkast visas
    den senast publicerade texten tills du publicerar igen.
 
-## Live acceptance checks
+## Live verification on 2026-12-29 (UTC)
+
+The migration ran on Euro Tongil History (241823), primary environment
+`main`. A second dry run found no pending migrations. The API rejected a
+duplicate 2027 draft with `VALIDATION_UNIQUE` on År.
+
+Using the management API, we saved and reopened a temporary Year page
+with dated and undated paragraphs. The published-only build excluded the
+initial draft. After publication it generated `/history/years/2027.html`.
+Reordering the paragraphs and changing the wording in a draft left the
+generated HTML byte-identical. Republishing showed both changes. We
+unpublished and removed the temporary page. No GitHub Pages deployment ran.
+
+A local sample using the first paragraph of 1944 matched the archive's
+navigation, heading, typography and paragraph layout at 390 and 1440 pixels.
+The public 1944 HTML matched the repository file byte for byte.
+
+After cleanup the live inventory had one migration record and zero uploads.
+Including that record, the full archive projection was 109 of 300 records
+and 84.46 of 200 MB. The project's daily counters reported 77,435 bytes of
+API traffic and zero asset traffic at the time of the check. These counters
+can lag and do not measure other projects on the account.
+
+The Editor role permits all record and upload actions on `main`. No
+collaborator account was listed. The API test used the schema profile.
+The invited editor still needs to demonstrate the workflow in the editor UI.
+
+## Repeat the acceptance checks
 
 - Confirm the Year page model in Euro Tongil History (241823). The field
   `year` is a four-digit string because the DatoCMS integer field lacks a

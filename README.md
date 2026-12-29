@@ -6,6 +6,8 @@ All pages share the `<main class="content">` layout. Year and article pages also
 share `<nav class="nav-bar">` navigation. Keep typography, responsive images,
 overflow, anchor offsets, and mobile spacing in these shared rules.
 
+See [Edit and publish a Year page](docs/year-page.md) for the isolated Astro build.
+
 ## Migration dry run
 
 Use Node.js 22 or later and pnpm 10 from the repository root.
@@ -81,6 +83,8 @@ It reads current records including drafts. For uploads, the version is the
 update timestamp and file checksum joined by a colon (`updated_at:md5`).
 
 For a nonempty destination, also provide `--snapshot .migration/snapshot.json`
-with a mapping for every visible record and upload. Live versions replace
+with a mapping for every visible archive record and upload. The live scan
+counts `schema_migration` records toward the Free plan and checks their
+versions separately. They do not need source mappings. Live versions replace
 `currentVersion` in memory. The command stops on missing or duplicate mappings
 to avoid reporting existing content as new. Neither mode applies repairs.

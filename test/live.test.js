@@ -2,16 +2,28 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { liveReport, readOnlyClient } from "../migration/live.js";
 
-function project({ editRecord = false, replaceUpload = false } = {}) {
+function project({ tracking = false, editRecord = false, replaceUpload = false } = {}) {
   let recordsRead = 0;
   let uploadsRead = 0;
   return {
     site: { find: async () => ({ name: "Test", id: "1" }) },
+    itemTypes: {
+      list: async () =>
+        tracking ? [{ id: "tracker", api_key: "schema_migration" }] : [],
+    },
     items: {
       async *listPagedIterator({ version }) {
         assert.equal(version, "current");
         recordsRead++;
+        if (tracking) {
+          yield {
+            id: "migration",
+            item_type: { id: "tracker" },
+            meta: { current_version: "1" },
+          };
+        }
         yield {
+          item_type: { id: "index" },
           id: "page",
           meta: { current_version: editRecord && recordsRead > 1 ? "3" : "2" },
         };
@@ -82,4 +94,11 @@ test("management client blocks writes before sending any request", async () => {
     /only GET/,
   );
   assert.deepEqual(methods, ["GET"]);
+});
+
+test("migration records count toward the plan without an archive mapping", async () => {
+  const result = await liveReport(snapshot, project({ tracking: true }));
+  assert.equal(result.verification.records, 2);
+  assert.equal(result.freePlan.records.projected, 109);
+  assert.equal(result.changes.conflicts[0].currentVersion, "2");
 });

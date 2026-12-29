@@ -25,7 +25,7 @@ export function readOnlyClient(apiToken, request = fetch) {
 
 /**
  * @typedef {{ perPage: number, concurrency: number }} Paging
- * @typedef {{ id: string, meta: { current_version: string } }} RecordVersion
+ * @typedef {{ id: string, item_type: { id: string }, meta: { current_version: string } }} RecordVersion
  * @typedef {{ id: string, updated_at: string | null, md5: string }} UploadVersion
  */
 
@@ -37,12 +37,17 @@ export function readOnlyClient(apiToken, request = fetch) {
 /**
  * @typedef {object} InventoryClient
  * @property {{ find(): Promise<{ name: string, id: string }> }} site
+ * @property {{ list(): Promise<{ id: string, api_key: string }[]> }} itemTypes
  * @property {Collection<{ version: "current" }, RecordVersion>} items
  * @property {Collection<{}, UploadVersion>} uploads
  */
 
 /** @param {InventoryClient} client */
 async function versions(client) {
+  const tracker = (await client.itemTypes.list()).find(
+    (model) => model.api_key === "schema_migration",
+  );
+  const migrations = new Map();
   const records = new Map();
   const uploads = new Map();
   const paging = { perPage: 100, concurrency: 5 };
@@ -50,13 +55,14 @@ async function versions(client) {
     { version: "current" },
     paging,
   )) {
-    records.set(item.id, item.meta.current_version);
+    const collection = item.item_type.id === tracker?.id ? migrations : records;
+    collection.set(item.id, item.meta.current_version);
   }
   for await (const file of client.uploads.listPagedIterator({}, paging)) {
     // Uploads have no record version ID. Include metadata edits and file replacements.
     uploads.set(file.id, `${file.updated_at}:${file.md5}`);
   }
-  return { records, uploads };
+  return { records, migrations, uploads };
 }
 
 /** @param {InventoryClient} [client] */
@@ -77,7 +83,7 @@ export async function liveReport(
     }
     result.destination = `${site.name} (${site.id}), primary environment`;
     result.verification = {
-      records: before.records.size,
+      records: before.records.size + before.migrations.size,
       uploads: before.uploads.size,
       versionsUnchanged: true,
     };
