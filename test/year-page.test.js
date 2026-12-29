@@ -7,6 +7,8 @@ import { buildClient } from "@datocms/cma-client-node";
 import createYearPage from "../schema/1798584759_createYearPage.js";
 import { publishedYears } from "../site/src/years.js";
 
+const invalidYears = ["", "944", "0194", "1944 ", "1944.html", "19440", "../index"];
+
 test("the schema requests unique years and validation on draft saves", async () => {
   const requests = [];
   const client = buildClient({
@@ -36,7 +38,7 @@ test("the schema requests unique years and validation on draft saves", async () 
   assert.deepEqual(year.validators.required, {});
   const format = new RegExp(year.validators.format.custom_pattern);
   assert.match("1944", format);
-  for (const invalid of ["", "944", "0194", "1944 ", "1944.html", "19440"]) {
+  for (const invalid of invalidYears) {
     assert.doesNotMatch(invalid, format);
   }
   assert.equal(featured.default_value, false);
@@ -46,7 +48,7 @@ test("the schema requests unique years and validation on draft saves", async () 
 function page(year, text) {
   return {
     year,
-    featured: year === "1944",
+    featured: year === "1935",
     body: {
       value: {
         schema: "dast",
@@ -89,7 +91,9 @@ test("unavailable, incomplete or ambiguous published data stops the build", asyn
     ),
     /No published/,
   );
-  await assert.rejects(query(page("../index", "A")), /Invalid/);
+  for (const year of invalidYears) {
+    await assert.rejects(query(page(year, "A")), /Invalid/);
+  }
   await assert.rejects(
     query(page("1944", "A"), page("1944", "B")),
     /duplicate/,
@@ -136,7 +140,7 @@ test("Astro serves the published version at the archive paths without credential
     const { query } = JSON.parse(init.body);
     assert.match(query, /allYearPages\(first: 300, orderBy: \[year_ASC\]\)/);
     const allYearPages = [
-      page("1944", preview ? draft : published),
+      page("1935", preview ? draft : published),
       page("1946", "Senare"),
     ];
     if (preview) allYearPages.push(page("1947", "Utkast"));
@@ -146,19 +150,19 @@ test("Astro serves the published version at the archive paths without credential
   const read = (file) => readFile(join(outDir, file), "utf8");
   await render();
   assert.equal(request.mock.callCount(), 1);
-  const html = await read("years/1944.html");
+  const html = await read("years/1935.html");
   assert.match(html, /<html lang="sv">/);
   assert.match(html, /href="\/history\/styles.css"/);
   assert.match(
     html,
-    /<main class="content"><h2>1944<\/h2><p>Första texten<\/p>/,
+    /<main class="content"><h2 id="i1935">1935<\/h2><p>Första texten<\/p>/,
   );
   assert.match(
     html,
     /<strong>4 maj<\/strong> <a href="https:\/\/example.org\/">Läs mer<\/a>/,
   );
   assert.deepEqual((await readdir(join(outDir, "years"))).sort(), [
-    "1944.html",
+    "1935.html",
     "1946.html",
   ]);
   assert.equal(html.match(/href="\.\/1946.html"/g).length, 2);
@@ -166,7 +170,7 @@ test("Astro serves the published version at the archive paths without credential
   assert.equal(html.match(/href="\.\.\/index.html"/g).length, 2);
   assert.match(
     await read("index.html"),
-    /href="\/history\/years\/1944.html"><strong>1944/,
+    /href="\/history\/years\/1935.html"><strong>1935/,
   );
   for (const asset of [
     "styles.css",
@@ -190,9 +194,9 @@ test("Astro serves the published version at the archive paths without credential
 
   draft = "Ändrad text";
   await render();
-  assert.equal(await read("years/1944.html"), html);
+  assert.equal(await read("years/1935.html"), html);
   published = draft;
   await render();
-  assert.match(await read("years/1944.html"), /<p>Ändrad text<\/p>/);
+  assert.match(await read("years/1935.html"), /<p>Ändrad text<\/p>/);
   assert.equal(request.mock.callCount(), 3);
 });
