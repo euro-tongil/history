@@ -86,21 +86,17 @@ function planChanges({ pages, uploads }, snapshot = {}, live) {
   return changes;
 }
 
+function quota(projected, limit) {
+  return { projected, limit, exceeds: projected > limit };
+}
+
 function estimateUsage(pages, uploads) {
   const bytes = uploads.reduce((sum, item) => sum + item.bytes, 0);
   // https://www.datocms.com/pricing (Free plan). Use decimal MB and GB.
   const monthlyLimitBytes = 10_000_000_000;
   return {
-    records: {
-      projected: pages.length,
-      limit: 300,
-      exceeds: pages.length > 300,
-    },
-    storageBytes: {
-      projected: bytes,
-      limit: 200_000_000,
-      exceeds: bytes > 200_000_000,
-    },
+    records: quota(pages.length, 300),
+    storageBytes: quota(bytes, 200_000_000),
     bandwidth: {
       bytesPerUncachedAssetFetch: bytes,
       monthlyLimitBytes,

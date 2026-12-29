@@ -23,6 +23,25 @@ export function readOnlyClient(apiToken, request = fetch) {
   });
 }
 
+/**
+ * @typedef {{ perPage: number, concurrency: number }} Paging
+ * @typedef {{ id: string, meta: { current_version: string } }} RecordVersion
+ * @typedef {{ id: string, updated_at: string | null, md5: string }} UploadVersion
+ */
+
+/**
+ * @template Query, Entry
+ * @typedef {{ listPagedIterator(query: Query, paging: Paging): AsyncIterable<Entry> }} Collection
+ */
+
+/**
+ * @typedef {object} InventoryClient
+ * @property {{ find(): Promise<{ name: string, id: string }> }} site
+ * @property {Collection<{ version: "current" }, RecordVersion>} items
+ * @property {Collection<{}, UploadVersion>} uploads
+ */
+
+/** @param {InventoryClient} client */
 async function versions(client) {
   const records = new Map();
   const uploads = new Map();
@@ -40,6 +59,7 @@ async function versions(client) {
   return { records, uploads };
 }
 
+/** @param {InventoryClient} [client] */
 export async function liveReport(
   snapshot = {},
   client = readOnlyClient(readToken()),
