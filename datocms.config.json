@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "default": {
+      "apiTokenEnvName": "DATOCMS_CMA_READ_TOKEN",
+      "migrations": { "directory": "schema" }
+    },
+    "schema": {
+      "apiTokenEnvName": "DATOCMS_CMA_SCHEMA_TOKEN",
+      "migrations": { "directory": "schema" }
+    }
+  }
+}

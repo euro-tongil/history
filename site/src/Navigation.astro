@@ -1,0 +1,17 @@
+---
+const { previous, next, bottom } = Astro.props;
+---
+
+<nav class:list={["nav-bar", { "nav-bottom": bottom }]} aria-label="Sidnavigering">
+  {previous ? (
+    <a href={`./${previous}.html`}>← {previous}</a>
+  ) : (
+    <span class="nav-disabled">←</span>
+  )}
+  <a href="../index.html">Tillbaka till Index</a>
+  {next ? (
+    <a href={`./${next}.html`}>{next} →</a>
+  ) : (
+    <span class="nav-disabled">→</span>
+  )}
+</nav>

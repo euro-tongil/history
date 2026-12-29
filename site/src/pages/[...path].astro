@@ -1,0 +1,67 @@
+---
+import { StructuredText } from "@datocms/astro/StructuredText/WithoutSyntaxHighlighting";
+import Navigation from "../Navigation.astro";
+import { publishedYears } from "../years.js";
+
+export async function getStaticPaths() {
+  const years = await publishedYears(process.env.DATOCMS_CDA_PUBLISHED_TOKEN);
+  return [
+    {
+      params: { path: undefined },
+      props: { years: years.map(({ year, featured }) => ({ year, featured })) },
+    },
+    ...years.map(({ year, body }, i) => ({
+      params: { path: `years/${year}` },
+      props: {
+        year,
+        body,
+        previous: years[i - 1]?.year,
+        next: years[i + 1]?.year,
+      },
+    })),
+  ];
+}
+
+const { year, body, previous, next, years } = Astro.props;
+const title = year
+  ? `Enighetsrörelsens historia - ${year}`
+  : "Enighetsrörelsens historia";
+const base = import.meta.env.BASE_URL;
+---
+
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <title>{title}</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content={title} />
+    <link rel="icon" href={base + "assets/ffwp2.ico"} />
+    <link rel="stylesheet" href={base + "styles.css"} />
+  </head>
+  <body>
+    {year && <Navigation previous={previous} next={next} />}
+    <main class="content">
+      {year ? (
+        <>
+          <h2>{year}</h2>
+          <StructuredText data={body} />
+        </>
+      ) : (
+        <>
+          <h1>{title}</h1>
+          <ul>
+            {years.map(({ year, featured }) => (
+              <li>
+                <a href={`${base}years/${year}.html`}>
+                  {featured ? <strong>{year}</strong> : year}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </main>
+    {year && <Navigation previous={previous} next={next} bottom />}
+  </body>
+</html>
