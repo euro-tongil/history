@@ -98,7 +98,8 @@ DatoCMS listed one active collaborator assigned to Editor. The role grants
 all record and upload actions on `main` for any creator with no exclusions.
 The Year page model has no approval workflow. This allows the collaborator
 to save and publish independently. The publish cycle above used the schema
-profile. We did not observe a session in the collaborator’s editor UI.
+profile. The project owner separately confirmed that the collaborator
+could save, reopen and publish a Year page in the DatoCMS editor.
 
 ## Repeat the acceptance checks
 
