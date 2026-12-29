@@ -153,7 +153,11 @@ The [editor migration](../schema/1798584760_textFormatting.js) installs
 and configures the seven foreground marks, four sizes and three alignments.
 The approved pilot uses two-step recoloring. The plugin cannot enforce
 exclusive marks. If multiple colors remain, Astro uses the last stored color.
-The collaborator check above is still pending.
+
+The project owner confirmed that the collaborator completed the 1944 checks
+with the Editor role. They colored individual words in bold text and in a
+link, saved and reopened drafts, published, followed the link, changed and
+cleared the colors, and restored the original formatting.
 
 `node migration/1944.js --dry-run` prints the intended record without CMS
 access. For an isolated fixture, pipe HTML containing a main element to
