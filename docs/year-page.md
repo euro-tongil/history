@@ -94,9 +94,11 @@ and 84.46 of 200 MB. The project's daily counters reported 77,435 bytes of
 API traffic and zero asset traffic at the time of the check. These counters
 can lag and do not measure other projects on the account.
 
-The Editor role permits all record and upload actions on `main`. No
-collaborator account was listed. The API test used the schema profile.
-The invited editor still needs to demonstrate the workflow in the editor UI.
+DatoCMS listed one active collaborator assigned to Editor. The role grants
+all record and upload actions on `main` for any creator with no exclusions.
+The Year page model has no approval workflow. This allows the collaborator
+to save and publish independently. The publish cycle above used the schema
+profile. We did not observe a session in the collaborator’s editor UI.
 
 ## Repeat the acceptance checks
 

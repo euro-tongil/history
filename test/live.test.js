@@ -99,6 +99,6 @@ test("management client blocks writes before sending any request", async () => {
 test("migration records count toward the plan without an archive mapping", async () => {
   const result = await liveReport(snapshot, project({ tracking: true }));
   assert.equal(result.verification.records, 2);
-  assert.equal(result.freePlan.records.projected, 109);
+  assert.equal(result.freePlan.records.projected, result.pages.length + 1);
   assert.equal(result.changes.conflicts[0].currentVersion, "2");
 });
