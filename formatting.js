@@ -1,8 +1,8 @@
 export const colors = [
-  ["text-red", "Röd", "#FF0000"],
-  ["text-green", "Grön", "#008000"],
-  ["text-blue", "Blå", "#0000FF"],
-  ["text-magenta", "Magenta", "#FF00FF"],
+  ["text-red", "Röd", "#FF0000", "red"],
+  ["text-green", "Grön", "#008000", "green"],
+  ["text-blue", "Blå", "#0000FF", "blue"],
+  ["text-magenta", "Magenta", "#FF00FF", "magenta"],
   ["text-color-348017", "Bladgrön", "#348017"],
   ["text-color-aa00ff", "Lila", "#AA00FF"],
   ["text-color-990066", "Vinröd", "#990066"],

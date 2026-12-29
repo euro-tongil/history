@@ -98,6 +98,10 @@ a:focus-visible {
   margin-right: auto;
 }
 
+.text-left {
+  text-align: left;
+}
+
 .text-justify {
   text-align: justify;
 }

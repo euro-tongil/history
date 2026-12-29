@@ -4,4 +4,4 @@ const { node } = Astro.props;
 const Tag = node.type === "heading" ? `h${node.level}` : "p";
 const alignment = alignments.find(([id]) => id === node.style);
 ---
-<Tag class={alignment?.[0]} style={alignment?.[2] === "left" ? "text-align: left" : undefined}><slot /></Tag>
+<Tag class={alignment?.[0]}><slot /></Tag>

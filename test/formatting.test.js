@@ -1,3 +1,4 @@
+import { isolatedSite } from "../test-support/astro.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
@@ -34,10 +35,6 @@ test("1944 imports as one draft with inherited green, inline purple and intact l
   );
 });
 
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 test("the isolated build preserves the palette, nested formatting and paragraph layout", async (t) => {
   const sample = convert(`<main><div class="text-green">
  <h3 align="center">Rubrik <span class="text-blue">blå</span></h3>
@@ -46,14 +43,7 @@ test("the isolated build preserves the palette, nested formatting and paragraph 
  <ol><li><font size="1" color="#348017">ett</font></li></ol>
  <ul><li><span class="font-size-2 text-color-990066">två</span></li></ul>
  <p><font size="4">fyra</font><font size="5" color="#AA00FF">fem</font></p><hr></main>`);
-  const outDir = await mkdtemp(join(tmpdir(), "palette-"));
-  t.after(() => rm(outDir, { recursive: true, force: true }));
-  const original = process.env.DATOCMS_CDA_PUBLISHED_TOKEN;
-  process.env.DATOCMS_CDA_PUBLISHED_TOKEN = "offline";
-  t.after(() => {
-    if (original === undefined) delete process.env.DATOCMS_CDA_PUBLISHED_TOKEN;
-    else process.env.DATOCMS_CDA_PUBLISHED_TOKEN = original;
-  });
+  const { render, read } = await isolatedSite(t);
   const allYearPages = [convert(), { ...sample, year: "1945" }].map((page) => ({
     ...page,
     body: { value: page.body },
@@ -61,9 +51,7 @@ test("the isolated build preserves the palette, nested formatting and paragraph 
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({ data: { allYearPages } }),
   );
-  const { build } = await import("astro");
-  await build({ root: "./site", outDir, logLevel: "silent" });
-  const read = (file) => readFile(join(outDir, file), "utf8");
+  await render();
   const year = await read("years/1944.html");
   assert.match(
     year,
@@ -88,7 +76,7 @@ test("the isolated build preserves the palette, nested formatting and paragraph 
   );
   assert.ok(
     html.includes(
-      '<p class="text-left" style="text-align: left"><a href="./1944.html"><em><span class="text-green">gå </span></em><em><u><span class="text-magenta">hit</span></u></em></a>',
+      '<p class="text-left"><a href="./1944.html"><em><span class="text-green">gå </span></em><em><u><span class="text-magenta">hit</span></u></em></a>',
     ),
   );
   assert.match(
@@ -104,6 +92,7 @@ test("the isolated build preserves the palette, nested formatting and paragraph 
     /<span class="font-size-4">fyra<\/span><span class="text-color-aa00ff font-size-5">fem<\/span><\/p><hr/,
   );
   const css = await read("styles.css");
+  assert.match(css, /\.text-left\s*\{\s*text-align: left;/);
   for (const [name, hex] of Object.entries({
     red: "ff0000",
     green: "008000",

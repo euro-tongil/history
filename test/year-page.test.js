@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, readdir } from "node:fs/promises";
+import { isolatedSite } from "../test-support/astro.js";
 import { join } from "node:path";
 import test from "node:test";
 import { buildClient } from "@datocms/cma-client-node";
@@ -109,26 +109,7 @@ test("unavailable, incomplete or ambiguous published data stops the build", asyn
 });
 
 test("Astro serves the published version at the archive paths without credentials", async (t) => {
-  const outDir = await mkdtemp(join(tmpdir(), "history-"));
-  t.after(() => rm(outDir, { recursive: true, force: true }));
-  const tokens = {
-    DATOCMS_CDA_PUBLISHED_TOKEN: "test-published-only",
-    DATOCMS_CMA_SCHEMA_TOKEN: "test-schema-only",
-    DATOCMS_CMA_READ_TOKEN: "test-reads-only",
-  };
-  for (const [key, value] of Object.entries({
-    ...tokens,
-    ASTRO_TELEMETRY_DISABLED: "1",
-  })) {
-    const original = process.env[key];
-    t.after(() => {
-      if (original === undefined) delete process.env[key];
-      else process.env[key] = original;
-    });
-    process.env[key] = value;
-  }
-
-  const { build } = await import("astro");
+  const { outDir, tokens, render, read } = await isolatedSite(t);
   let published = "Första texten";
   let draft = published;
   const request = t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -146,8 +127,6 @@ test("Astro serves the published version at the archive paths without credential
     if (preview) allYearPages.push(page("1947", "Utkast"));
     return Response.json({ data: { allYearPages } });
   });
-  const render = () => build({ root: "./site", outDir, logLevel: "silent" });
-  const read = (file) => readFile(join(outDir, file), "utf8");
   await render();
   assert.equal(request.mock.callCount(), 1);
   const html = await read("years/1935.html");

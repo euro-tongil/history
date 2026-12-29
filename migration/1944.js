@@ -19,10 +19,10 @@ function format(node, inherited) {
   const classes = attr(node, "class")?.split(/\s+/) ?? [];
   const color = attr(node, "color")?.toLowerCase();
   const match = colors.find(
-    ([id, , hex]) =>
+    ([id, , hex, legacyName]) =>
       classes.includes(id) ||
       color === hex.toLowerCase() ||
-      color === id.slice(5),
+      (color && color === legacyName),
   );
   if (match) next.color = match[0];
   else if (color) throw new Error("Unknown color: " + color);
