@@ -1,35 +1,38 @@
+import { articleReferences } from "../../references.js";
 import { ApiError, executeQuery } from "@datocms/cda-client";
 
 // One request covers the Free plan's 300 records and keeps navigation and
 // article text on the same published version.
-const articleQuery = /* GraphQL */ `
-    allArticlePages(first: 300) {
-      filename
-      title
-      language
-      body {
-        value
-        blocks {
-          ...Picture
-        }
-        inlineBlocks {
-          ...Picture
-          ... on SectionBlockRecord { __typename id bookmark }
-          ... on DocumentBlockRecord {
-            __typename
-            id
-            attachment {
-              id
-              url
-              format
-              customData
-              title
-              filename
-            }
-          }
+const bodyFields = (bookmarks = false) => /* GraphQL */ `
+  body {
+    value
+    blocks { ...Picture }
+    inlineBlocks {
+      ...Picture
+      ${bookmarks ? "... on SectionBlockRecord { __typename id bookmark }" : ""}
+      ... on DocumentBlockRecord {
+        __typename
+        id
+        attachment {
+          id
+          url
+          format
+          customData
+          title
+          filename
         }
       }
     }
+  }
+`;
+
+const articleQuery = /* GraphQL */ `
+  allArticlePages(first: 300) {
+    filename
+    title
+    language
+    ${bodyFields(true)}
+  }
 `;
 
 const query = (articles) => /* GraphQL */ `
@@ -38,27 +41,7 @@ const query = (articles) => /* GraphQL */ `
     allYearPages(first: 300, orderBy: [year_ASC]) {
       year
       featured
-      body {
-        value
-        blocks {
-          ...Picture
-        }
-        inlineBlocks {
-          ...Picture
-          ... on DocumentBlockRecord {
-            __typename
-            id
-            attachment {
-              id
-              url
-              format
-              customData
-              title
-              filename
-            }
-          }
-        }
-      }
+      ${bodyFields()}
     }
   }
   fragment ArchiveImage on ImageFileField {
@@ -87,6 +70,16 @@ const query = (articles) => /* GraphQL */ `
     }
   }
 `;
+
+function requireBody(body, page) {
+  const value = body?.value;
+  if (
+    value?.schema !== "dast" ||
+    value.document?.type !== "root" ||
+    !value.document.children?.length
+  )
+    throw new Error("Missing published content for " + page);
+}
 
 /**
  * @typedef {{ schema: string, document: { type: string, children: unknown[] } }} DocumentValue
@@ -118,39 +111,28 @@ export async function publishedPages(token, fetchFn = fetch, articles = false) {
       ) {
         throw new Error("Invalid or duplicate published year");
       }
-      if (
-        body?.value?.schema !== "dast" ||
-        body.value.document?.type !== "root" ||
-        !body.value.document.children?.length
-      ) {
-        throw new Error(`Missing published content for ${year}`);
-      }
+      requireBody(body, year);
       seen.add(year);
     }
-    if (articles && !Array.isArray(allArticlePages))
-      throw new Error("Missing published Article pages");
+    if (articles && !allArticlePages?.length)
+      throw new Error("No published Article pages");
     for (const { filename, title, language, body } of allArticlePages ?? []) {
       if (!/^[a-z0-9][a-z0-9_-]*\.html$/.test(filename) || seen.has(filename))
         throw new Error("Invalid or duplicate article filename");
       seen.add(filename);
-      if (
-        !title?.trim() ||
-        !language?.trim() ||
-        body?.value?.schema !== "dast" ||
-        body.value.document?.type !== "root" ||
-        !body.value.document.children?.length
-      )
-        throw new Error("Missing published content for " + filename);
-      const bookmarks = new Set();
-      for (const { bookmark } of body.inlineBlocks ?? []) {
-        if (bookmark === undefined) continue;
-        if (!bookmark || /[\s#]/.test(bookmark) || bookmarks.has(bookmark))
-          throw new Error(
-            "Invalid or ambiguous bookmark in " + filename + ": " + bookmark,
-          );
-        bookmarks.add(bookmark);
-      }
+      if (!title?.trim() || !language?.trim())
+        throw new Error("Missing published metadata for " + filename);
+      requireBody(body, filename);
     }
+    const unresolved = articleReferences(allArticlePages ?? []);
+    if (unresolved.length)
+      throw new Error(
+        unresolved
+          .map(
+            ({ from, raw, status }) => from + " → " + raw + " (" + status + ")",
+          )
+          .join("\n"),
+      );
     return { years: allYearPages, articles: allArticlePages ?? [] };
   } catch (error) {
     // CDA errors also contain the request options, including the private token.

@@ -1,3 +1,4 @@
+import { previewArticle } from "../migration/article-preview.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
@@ -112,36 +113,6 @@ test("links distinguish repeated names across pages from ambiguous and missing t
   );
 });
 
-// Simulate the CDA's split between DAST references and published inline records.
-function published(article) {
-  const inlineBlocks = [];
-  for (const node of article.body.document.children.flatMap(
-    (n) => n.children ?? [],
-  )) {
-    if (node.type !== "inlineBlock") continue;
-    const { bookmark, original } = node.item;
-    const id = String(inlineBlocks.length + 1);
-    node.item = id;
-    inlineBlocks.push(
-      bookmark
-        ? { __typename: "SectionBlockRecord", id, bookmark }
-        : {
-            __typename: "PictureBlockRecord",
-            id,
-            destination: "none",
-            original: {
-              id: "blake",
-              url: "https://www.datocms-assets.com/blake.jpg",
-              width: 800,
-              height: 555,
-              customData: { archivePath: original.slice(3) },
-            },
-          },
-    );
-  }
-  return { ...article, body: { value: article.body, inlineBlocks } };
-}
-
 test("a Principerna bookmark follows a republished heading without changing other pages", async (t) => {
   const { read, render } = await isolatedSite(t);
   const previous = process.env.ARCHIVE_ARTICLES;
@@ -150,10 +121,12 @@ test("a Principerna bookmark follows a republished heading without changing othe
     if (previous === undefined) delete process.env.ARCHIVE_ARTICLES;
     else process.env.ARCHIVE_ARTICLES = previous;
   });
-  const allArticlePages = pilot().articles.map(published);
+  const allArticlePages = await Promise.all(
+    pilot().articles.map(previewArticle),
+  );
   const allYearPages = [{ year: "1944", body: allArticlePages[0].body }];
   t.mock.method(globalThis, "fetch", async (url, init) => {
-    if (url === "https://www.datocms-assets.com/blake.jpg")
+    if (url === "https://www.datocms-assets.com/assets/images/blake_lovers.jpg")
       return new Response("picture");
     assert.match(JSON.parse(init.body).query, /allArticlePages/);
     return Response.json({ data: { allYearPages, allArticlePages } });
@@ -166,6 +139,7 @@ test("a Principerna bookmark follows a republished heading without changing othe
   assert.equal(link.pathname, "/history/pages/6t7.html");
   const chapter = () => read(link.pathname.slice("/history/".length));
   const before = await chapter();
+  assert.match(before, /archive-picture framed/);
   assert.match(before, /<title>MESSIAS ÅTERKOMST<\/title>/);
   assert.equal(before.match(/href="\.\.\/index.html"/g).length, 2);
   assert.match(
@@ -187,8 +161,10 @@ test("a Principerna bookmark follows a republished heading without changing othe
 });
 
 test("publication rejects duplicate article paths and ambiguous bookmarks within one page", async () => {
-  const { publishedPages } = await import("../site/src/years.js");
-  const [contents, chapter] = pilot().articles.map(published);
+  const { publishedPages } = await import("../site/src/pages.js");
+  const [contents, chapter] = await Promise.all(
+    pilot().articles.map(previewArticle),
+  );
   const query = (...allArticlePages) =>
     publishedPages(
       "offline",
@@ -206,13 +182,32 @@ test("publication rejects duplicate article paths and ambiguous bookmarks within
     query({ ...chapter, filename: "../index.html" }),
     /Invalid/,
   );
+  await assert.rejects(query(), /No published Article/);
+  await assert.rejects(query(contents), /6tindex.html.*6t7.html.*missing-file/);
   const marker = {
     __typename: "SectionBlockRecord",
     id: "other",
     bookmark: "I52",
   };
   contents.body.inlineBlocks.push(marker);
+  contents.body.value.document.children.push({
+    type: "paragraph",
+    children: [{ type: "inlineBlock", item: "other" }],
+  });
   await query(contents, chapter);
-  chapter.body.inlineBlocks.push(marker);
+  const children = chapter.body.value.document.children;
+  const [section] = children.splice(
+    children.findIndex(
+      (n) =>
+        n.children?.[0]?.item ===
+        chapter.body.inlineBlocks.find((b) => b.bookmark === "I52").id,
+    ),
+    1,
+  );
+  await assert.rejects(
+    query(contents, chapter),
+    /6t7.html#I52.*missing-anchor/,
+  );
+  children.push(section, section);
   await assert.rejects(query(chapter), /ambiguous bookmark.*6t7.html.*I52/);
 });

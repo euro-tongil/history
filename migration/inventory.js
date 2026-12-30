@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { sep } from "node:path";
 import { parse } from "parse5";
 
-const site = new URL("https://euro-tongil.github.io/history/");
+import { anchorNames, resolve } from "../references.js";
 
 function files(directory, pattern) {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
@@ -30,9 +30,7 @@ function readPage(path, kind) {
     const attrs = Object.fromEntries(
       (node.attrs ?? []).map(({ name, value }) => [name, value]),
     );
-    if (attrs.id) anchors.push(attrs.id);
-    if (node.tagName === "a" && attrs.name && attrs.name !== attrs.id)
-      anchors.push(attrs.name);
+    anchors.push(...anchorNames(node.tagName, attrs));
 
     if (attrs.href !== undefined) {
       const link = { kind: "link", raw: attrs.href };
@@ -62,35 +60,6 @@ function readStylesheet() {
     raw,
   }));
   return { path, references };
-}
-
-// Resolve URLs like a browser, then check exact paths in the inventory.
-// This also avoids relying on the host filesystem's case sensitivity.
-export function resolve(from, raw, targets) {
-  try {
-    const url = new URL(raw, new URL(from, site));
-    if (url.origin !== site.origin || !url.pathname.startsWith(site.pathname)) {
-      return { status: "external" };
-    }
-    // Three 2016 filenames use a Latin-1 escape for the ö in Malmö.
-    const relative = url.pathname.slice(site.pathname.length);
-    const path = decodeURIComponent(relative.replaceAll(/%f6/gi, "ö"))
-      .normalize("NFC")
-      .replace(/(^|\/)$/, "$1index.html");
-    const anchor = decodeURIComponent(url.hash.slice(1)) || undefined;
-    const target = targets.get(path);
-    let status = "ok";
-    if (!target) status = "missing-file";
-    else if (anchor && target.anchors) {
-      const first = target.anchors.indexOf(anchor);
-      if (first === -1) status = "missing-anchor";
-      else if (first !== target.anchors.lastIndexOf(anchor))
-        status = "ambiguous-anchor";
-    }
-    return { path, anchor, targetKind: target?.kind, status };
-  } catch {
-    return { status: "invalid-url" };
-  }
 }
 
 export function inventory() {

@@ -1,10 +1,24 @@
 import { readFileSync } from "node:fs";
 import { parse } from "parse5";
 import { blocks } from "./year.js";
-import { resolve } from "./inventory.js";
+import { anchorNames, articleReferences } from "../references.js";
 
-if (process.argv.length !== 3 || process.argv[2] !== "--dry-run")
-  throw new Error("Usage: node migration/articles.js --dry-run");
+function markSections(node) {
+  const attrs = Object.fromEntries(
+    (node.attrs ?? []).map(({ name, value }) => [name, value]),
+  );
+  node.bookmarks = anchorNames(node.tagName, attrs).map((bookmark) => ({
+    type: "inlineBlock",
+    item: { bookmark },
+  }));
+  for (const child of node.childNodes ?? []) markSections(child);
+}
+
+if (
+  process.argv.length !== 3 ||
+  !["--dry-run", "--build"].includes(process.argv[2])
+)
+  throw new Error("Usage: node migration/articles.js --dry-run | --build");
 
 function child(node, tag) {
   const match = node.childNodes.find((n) => n.tagName === tag);
@@ -47,6 +61,7 @@ function excerpt(filename) {
       main.childNodes.indexOf(child(main, "hr")) + 1,
     );
   }
+  nodes.forEach(markSections);
   return {
     filename,
     language,
@@ -58,26 +73,9 @@ function excerpt(filename) {
   };
 }
 
-function* descendants(node) {
-  yield node;
-  for (const child of node.children ?? []) yield* descendants(child);
-}
 const articles = ["6tindex.html", "6t7.html"].map(excerpt);
-const targets = new Map();
-for (const article of articles) {
-  const anchors = [...descendants(article.body.document)]
-    .map((n) => n.item?.bookmark)
-    .filter(Boolean);
-  targets.set("pages/" + article.filename, { kind: "article", anchors });
-}
-const unresolved = [];
-for (const article of articles) {
-  const from = "pages/" + article.filename;
-  for (const node of descendants(article.body.document)) {
-    if (node.type !== "link") continue;
-    const ref = resolve(from, node.url, targets);
-    if (!["ok", "external"].includes(ref.status))
-      unresolved.push({ from, raw: node.url, ...ref });
-  }
-}
-console.log(JSON.stringify({ articles, unresolved }));
+const unresolved = articleReferences(articles);
+if (process.argv[2] === "--build") {
+  const { buildPreview } = await import("./article-preview.js");
+  await buildPreview(articles);
+} else console.log(JSON.stringify({ articles, unresolved }));

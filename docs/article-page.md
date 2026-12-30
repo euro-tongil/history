@@ -17,6 +17,15 @@ The output includes the two proposed records and unresolved links. It uses
 local image paths and embedded block values pending CMS mapping. These
 excerpts must never replace complete articles.
 
+Run `node migration/articles.js --build` for a credential-free Astro build
+in `.migration/article-preview/`. It serves the original Blake image and
+uses local records for the two excerpts and 1944. Serve that directory at
+`/history/` and start at `/history/pages/6tindex.html`. The build stops if
+the Article collection is enabled but empty, or if an Article link points
+to a missing Article or section. Filename validation enforces format and
+uniqueness. Editors can still change filenames, so check existing bookmarks
+before publishing.
+
 Run `node --test test/article.test.js` to build the excerpts with a simulated
 published API response. The test follows the link to I52, changes the heading,
 rebuilds and checks the contents and a Year page for unintended changes.

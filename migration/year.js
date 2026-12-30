@@ -40,21 +40,11 @@ function format(node, inherited) {
   return next;
 }
 
-function bookmarks(node) {
-  const keys = new Set([
-    attr(node, "id"),
-    node.tagName === "a" && attr(node, "name"),
-  ]);
-  return [...keys]
-    .filter(Boolean)
-    .map((bookmark) => ({ type: "inlineBlock", item: { bookmark } }));
-}
-
 function inline(nodes, inherited) {
   const result = [];
   for (const node of nodes) {
     const style = format(node, inherited);
-    result.push(...bookmarks(node));
+    result.push(...(node.bookmarks ?? []));
     if (node.nodeName === "#text" || node.tagName === "br") {
       const value =
         node.tagName === "br" ? "\n" : node.value.replace(/[ \t\r\n\f]+/g, " ");
@@ -84,6 +74,7 @@ function inline(nodes, inherited) {
           thumbnail: linked ? src : null,
           alt: attr(image, "alt") ?? null,
           display_width: width ? Number(width[1]) : null,
+          framed: /\bimage-border-[1-9]\d*\b/.test(attr(image, "class") ?? ""),
           destination: linked ? "enlarge" : "none",
         },
       });
@@ -123,7 +114,7 @@ function paragraph(nodes, { alignment, ...style }) {
 
 export function blocks(nodes, inherited = {}) {
   return nodes.flatMap((node) => {
-    const markers = bookmarks(node);
+    const markers = node.bookmarks ?? [];
     const content = block(node, inherited);
     return markers.length
       ? [{ type: "paragraph", children: markers }, ...[content].flat()]

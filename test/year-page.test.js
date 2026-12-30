@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { buildClient } from "@datocms/cma-client-node";
 import createYearPage from "../schema/1798584759_createYearPage.js";
-import { publishedPages } from "../site/src/years.js";
+import { publishedPages } from "../site/src/pages.js";
 
 const invalidYears = ["", "944", "0194", "1944 ", "1944.html", "19440", "../index"];
 
