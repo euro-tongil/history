@@ -13,6 +13,16 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { importYears } from "../migration/import.js";
 
+async function interrupt(run, collection, key) {
+  const save = collection[key];
+  collection[key] = async (data) => {
+    await save(data);
+    throw Error("connection lost");
+  };
+  await assert.rejects(run(true), /connection lost/);
+  collection[key] = save;
+}
+
 function pilot(t) {
   const dir = mkdtempSync(join(tmpdir(), "years-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -32,15 +42,15 @@ function pilot(t) {
       async *listPagedIterator() {
         yield* structuredClone(media);
       },
-      async createFromLocalFile({ localPath, default_field_metadata }) {
+      async createFromLocalFile({ id, localPath, default_field_metadata }) {
         const md5 = createHash("md5")
           .update(readFileSync(localPath))
           .digest("hex");
         const upload = {
-          id: "u" + media.length,
+          id,
           default_field_metadata,
           md5,
-          created_at: "today",
+          created_at: "just before today",
           updated_at: "today",
         };
         media.push(upload);
@@ -90,13 +100,7 @@ test("lost responses after an upload and a record save resume with identical con
     [client.uploads, "createFromLocalFile"],
     [client.items, "create"],
   ]) {
-    const save = collection[key];
-    collection[key] = async (data) => {
-      await save(data);
-      throw Error("connection lost");
-    };
-    await assert.rejects(run(true), /connection lost/);
-    collection[key] = save;
+    await interrupt(run, collection, key);
   }
   const plan = await run();
   assert.equal(plan.changes.skips.length, 25);
@@ -197,13 +201,7 @@ test("a replacement photo survives interruption and rebinds its page exactly onc
     [path, "years/1974.html"],
   );
   client.uploads.find = async () => structuredClone(original);
-  const save = client.uploads.createFromLocalFile;
-  client.uploads.createFromLocalFile = async (data) => {
-    await save(data);
-    throw Error("lost replacement");
-  };
-  await assert.rejects(run(true), /lost replacement/);
-  client.uploads.createFromLocalFile = save;
+  await interrupt(run, client.uploads, "createFromLocalFile");
   client.items.update = async (id, { body }) => {
     const record = records.find((r) => r.id === id);
     Object.assign(record, { body, meta: { current_version: "2" } });
@@ -213,17 +211,67 @@ test("a replacement photo survives interruption and rebinds its page exactly onc
     (await run(true)).changes.updates.map((u) => u.path),
     ["years/1974.html"],
   );
-  assert.match(JSON.stringify(records[1].body), /"upload_id":"u24"/);
+  assert.ok(JSON.stringify(records[1].body).includes(media[24].id));
   assert.equal((await run(true)).changes.skips.length, 26);
   assert.equal(media.length, 25);
   client.uploads.find = async (id) =>
     structuredClone(media.find((m) => m.id === id));
   writeFileSync(path, first);
   await run(true);
-  assert.match(JSON.stringify(records[1].body), /"upload_id":"u0"/);
+  assert.ok(JSON.stringify(records[1].body).includes(media[0].id));
   assert.equal(media.length, 25);
   media[0].updated_at = "edited";
   writeFileSync(path, "another");
   assert.equal((await run(true)).changes.conflicts[0].path, path);
   assert.equal(media.length, 25);
+});
+
+test("recovery protects edits to the year, caption or document after a lost save", async (t) => {
+  const { client, run, records } = pilot(t);
+  const create = client.items.create;
+  client.items.create = async (data) => {
+    const item = await create(data);
+    if (item.year === "1974") throw Error("lost");
+    return item;
+  };
+  await assert.rejects(run(true), /lost/);
+  const record = records[1];
+  record.meta.current_version = "2";
+  const picture = record.body.document.children
+    .flatMap((n) => n.children ?? [])
+    .find((n) => n.item);
+  picture.item.attributes.original.title = "Editor";
+  const check = async () =>
+    assert.equal(
+      (await run(true)).changes.conflicts[0]?.path,
+      "years/1974.html",
+    );
+  await check();
+  picture.item.attributes = { attachment: { upload_id: "doc" } };
+  await check();
+  record.year = "2000";
+  await check();
+  assert.equal(records.length, 2);
+});
+
+test("a late media edit blocks the dependent page write", async (t) => {
+  const { client, run, media, records, file } = pilot(t);
+  await run(true);
+  const snapshot = JSON.parse(readFileSync(file));
+  snapshot["years/1974.html"].importedSha256 = "1".repeat(64);
+  writeFileSync(file, JSON.stringify(snapshot));
+  const list = client.uploads.listPagedIterator;
+  client.uploads.listPagedIterator = async function* () {
+    yield* list();
+    media[0].updated_at = "edited";
+  };
+  const result = await run(true);
+  assert.deepEqual(
+    result.changes.conflicts.map((c) => c.path),
+    [
+      media[0].default_field_metadata.custom_data.sv.archivePath,
+      "years/1974.html",
+    ],
+  );
+  assert.equal(records[1].meta.current_version, "1");
 });

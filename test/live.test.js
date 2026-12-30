@@ -143,4 +143,12 @@ test("the archive report accounts for retained pilot uploads", async () => {
   const result = await liveReport(saved, client);
   assert.equal(result.verification.uploads, 2);
   assert.equal(result.changes.updates[0].id, "icon");
+  const retained = saved["assets/ffwp2.ico"].previous[0];
+  retained.importedVersion = "earlier:file";
+  assert.equal(
+    (await liveReport(saved, client)).changes.conflicts.at(-1).id,
+    "old",
+  );
+  retained.importedSha256 = "bad";
+  await assert.rejects(liveReport(saved, client), /Invalid retained/);
 });

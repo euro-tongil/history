@@ -64,12 +64,26 @@ function planChanges({ pages, uploads }, snapshot = {}, live) {
       if (items === uploads)
         for (const previous of entry.previous ?? []) {
           if (
-            !previous.id ||
+            !previous?.id ||
+            typeof previous.id !== "string" ||
+            typeof previous.importedVersion !== "string" ||
+            !previous.importedVersion.trim() ||
+            !/^[a-f0-9]{64}$/.test(previous.importedSha256) ||
             ids.has(previous.id) ||
             (versions && !versions.has(previous.id))
           )
             throw Error("Invalid retained upload for " + path);
           ids.add(previous.id);
+          const retainedVersion = versions
+            ? versions.get(previous.id)
+            : previous.currentVersion;
+          if (retainedVersion && retainedVersion !== previous.importedVersion)
+            changes.conflicts.push({
+              path,
+              id: previous.id,
+              importedVersion: previous.importedVersion,
+              currentVersion: retainedVersion,
+            });
         }
       if (currentVersion !== importedVersion) {
         changes.conflicts.push({ path, id, importedVersion, currentVersion });

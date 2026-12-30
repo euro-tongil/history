@@ -2,16 +2,21 @@ import { buildBlockRecord } from "@datocms/cma-client-node";
 import { randomBytes, createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { descendants } from "../references.js";
+import { version } from "./live.js";
 import { inventory } from "./inventory.js";
 import { report } from "./report.js";
 import { convert } from "./year.js";
 
-function prepare(source) {
-  const year = source.path.slice(6, 10);
+function verifiedBytes(source) {
   const html = readFileSync(source.path);
   if (createHash("sha256").update(html).digest("hex") !== source.sha256)
     throw Error("Source changed during inventory");
-  const page = convert(html.toString(), year);
+  return html;
+}
+
+function prepare(source) {
+  const year = source.path.slice(6, 10);
+  const page = convert(verifiedBytes(source).toString(), year);
   const paths = new Set();
   function resolve(raw) {
     const ref = source.references.find(
@@ -45,8 +50,22 @@ function bindPictures(page, snapshot, type) {
   }
 }
 
-function version(item) {
-  return item.meta?.current_version ?? `${item.updated_at}:${item.md5}`;
+function unchangedUpload(upload, path, pending) {
+  const metadata = upload.default_field_metadata;
+  const data = metadata.custom_data?.sv;
+  return (
+    upload.md5 === pending.md5 &&
+    data?.archivePath === path &&
+    data.archiveSha256 === pending.sha256 &&
+    Object.keys(data).length === 2 &&
+    !upload.tags?.length &&
+    !upload.copyright &&
+    !upload.author &&
+    !metadata.title?.sv &&
+    !metadata.alt?.sv &&
+    !metadata.focal_point &&
+    metadata.poster_time == null
+  );
 }
 
 function checkpoint(file, snapshot) {
@@ -78,18 +97,26 @@ function bodyHash(body) {
   const copy = structuredClone(body);
   for (const node of descendants(copy.document)) {
     if (node.type !== "inlineBlock") continue;
-    const a = node.item.attributes;
-    node.item = [
-      node.item.relationships.item_type.data.id,
-      a.original.upload_id,
-      a.original.alt ?? null,
-      a.thumbnail?.upload_id ?? null,
-      a.display_width ?? null,
-      a.framed,
-      a.destination,
-      a.alignment,
-      a.external_url || null,
-    ];
+    const attrs = node.item?.attributes;
+    if (!attrs?.original) return null;
+    const file = (value) =>
+      value
+        ? {
+            alt: null,
+            title: null,
+            custom_data: {},
+            focal_point: null,
+            poster_time: null,
+            ...value,
+          }
+        : null;
+    node.item = {
+      type: node.item.relationships.item_type.data.id,
+      ...attrs,
+      original: file(attrs.original),
+      thumbnail: file(attrs.thumbnail),
+      external_url: attrs.external_url || null,
+    };
   }
   return createHash("sha256")
     .update(
@@ -147,165 +174,198 @@ export async function importYears({ client, file, write = false }) {
     snapshot[path] = entry;
     if (write) checkpoint(file, snapshot);
   }
-  for (const { path, sha256 } of uploads) {
-    let saved = snapshot[path];
-    const matches = media.filter(
-      (u) => u.default_field_metadata.custom_data?.sv?.archivePath === path,
-    );
-    let current = saved?.id ? media.find((u) => u.id === saved.id) : matches[0];
-    if (saved?.id && !current) throw Error("Missing CMS mapping for " + path);
-    if (saved?.id && version(current) !== saved.importedVersion) {
-      conflict(path, current, saved);
-      continue;
-    }
-    const pending = saved?.pending;
-    const candidate =
-      pending &&
-      matches.find(
-        (u) =>
-          u.default_field_metadata.custom_data.sv.archiveSha256 ===
-          pending.sha256,
+  await importUploads();
+  await importPages();
+
+  async function importUploads() {
+    for (const { path, sha256 } of uploads) {
+      let saved = snapshot[path];
+      const matches = media.filter(
+        (u) => u.default_field_metadata.custom_data?.sv?.archivePath === path,
       );
-    if (candidate) {
-      if (
-        candidate.md5 !== pending.md5 ||
-        candidate.created_at !== candidate.updated_at
-      ) {
-        conflict(path, candidate, saved);
+      let current = saved?.id
+        ? media.find((u) => u.id === saved.id)
+        : matches[0];
+      if (saved?.id && !current) throw Error("Missing CMS mapping for " + path);
+      if (saved?.id && version(current) !== saved.importedVersion) {
+        conflict(path, current, saved);
         continue;
       }
-      current = candidate;
-      saved = uploadMapping(current, pending.sha256, saved);
-      save(path, saved);
-    }
-    if (current && !saved?.id) {
-      conflict(path, current, saved);
-      continue;
-    }
-    if (current && saved.importedSha256 === sha256) {
-      changes.skips.push({ path, id: current.id });
-      continue;
-    }
-    const prior = saved?.previous?.find(
-      (entry) => entry.importedSha256 === sha256,
-    );
-    if (prior) {
-      const existing = media.find((u) => u.id === prior.id);
-      if (!existing) throw Error("Missing retained upload for " + path);
-      if (version(existing) !== prior.importedVersion) {
-        conflict(path, existing, prior);
+      const pending = saved?.pending;
+      const candidate = pending && media.find((u) => u.id === pending.id);
+      if (candidate) {
+        if (!unchangedUpload(candidate, path, pending)) {
+          conflict(path, candidate, saved);
+          continue;
+        }
+        current = candidate;
+        saved = uploadMapping(current, pending.sha256, saved);
+        save(path, saved);
+      }
+      if (current && !saved?.id) {
+        conflict(path, current, saved);
         continue;
       }
-      changes.updates.push({ path, id: current.id });
-      replaced.add(path);
-      save(path, uploadMapping(existing, sha256, saved));
-      continue;
-    }
-    if (current && write) {
-      const latest = await client.uploads.find(current.id);
-      if (version(latest) !== saved.importedVersion) {
-        conflict(path, latest, saved);
-        continue;
-      }
-    }
-    if (current) {
-      changes.updates.push({ path, id: current.id });
-      replaced.add(path);
-    } else changes.creates.push(path);
-    if (!write) continue;
-
-    // Uploads have no optimistic lock. Keep the published file intact and
-    // switch the draft's references using the record version guard below.
-    const bytes = readFileSync(path);
-    if (createHash("sha256").update(bytes).digest("hex") !== sha256)
-      throw Error("Source changed during inventory");
-    const md5 = createHash("md5").update(bytes).digest("hex");
-    save(path, { ...saved, pending: { sha256, md5 } });
-    const item = await client.uploads.createFromLocalFile({
-      localPath: path,
-      default_field_metadata: {
-        custom_data: { sv: { archivePath: path, archiveSha256: sha256 } },
-      },
-    });
-    if (item.md5 !== md5) throw Error("Changed upload: " + path);
-    save(path, uploadMapping(item, sha256, saved));
-  }
-
-  for (const { path, sha256, page, paths } of pages) {
-    let saved = snapshot[path];
-    const current = records.find((r) => r.year === page.year);
-    if (saved?.id && current?.id !== saved.id)
-      throw Error("Missing CMS mapping for " + path);
-    const pending = saved?.pending;
-    if (
-      pending &&
-      current &&
-      current.id === pending.id &&
-      current.featured === pending.featured &&
-      version(current) !== saved.importedVersion &&
-      bodyHash(current.body) === pending.bodyHash
-    ) {
-      saved = mapping(current, pending.sha256);
-      save(path, saved);
-    }
-    if (current && version(current) !== saved?.importedVersion) {
-      conflict(path, current, saved);
-      continue;
-    }
-    const blocked = changes.conflicts.find((c) => paths.has(c.path));
-    if (blocked) {
-      changes.conflicts.push({ ...blocked, path, dependency: blocked.path });
-      continue;
-    }
-    if (current) {
-      const linked = new Set();
-      for (const node of descendants(current.body.document)) {
-        if (node.type !== "inlineBlock") continue;
-        const { original, thumbnail } = node.item.attributes;
-        linked.add(original?.upload_id);
-        linked.add(thumbnail?.upload_id);
-      }
-      if (
-        saved.importedSha256 === sha256 &&
-        [...paths].every(
-          (key) => !replaced.has(key) && linked.has(snapshot[key]?.id),
-        )
-      ) {
+      if (current && saved.importedSha256 === sha256) {
         changes.skips.push({ path, id: current.id });
         continue;
       }
-      changes.updates.push({ path, id: current.id });
-    } else changes.creates.push(path);
-    if (!write) continue;
-    bindPictures(page, snapshot, types.picture_block);
-    const id = current?.id ?? randomBytes(16).toString("base64url");
-    save(path, {
-      ...saved,
-      pending: {
+      const prior = saved?.previous?.find(
+        (entry) => entry.importedSha256 === sha256,
+      );
+      if (prior) {
+        const existing = media.find((u) => u.id === prior.id);
+        if (!existing) throw Error("Missing retained upload for " + path);
+        if (version(existing) !== prior.importedVersion) {
+          conflict(path, existing, prior);
+          continue;
+        }
+        changes.updates.push({ path, id: current.id });
+        replaced.add(path);
+        save(path, uploadMapping(existing, sha256, saved));
+        continue;
+      }
+      if (current && write) {
+        const latest = await client.uploads.find(current.id);
+        if (version(latest) !== saved.importedVersion) {
+          conflict(path, latest, saved);
+          continue;
+        }
+      }
+      if (current) {
+        changes.updates.push({ path, id: current.id });
+        replaced.add(path);
+      } else changes.creates.push(path);
+      if (!write) continue;
+
+      // Uploads have no optimistic lock. Keep the published file intact and
+      // switch the draft's references using the record version guard below.
+      const bytes = verifiedBytes({ path, sha256 });
+      const id = createHash("sha256")
+        .update(path + "\0" + sha256)
+        .digest()
+        .subarray(0, 16)
+        .toString("base64url");
+      const md5 = createHash("md5").update(bytes).digest("hex");
+      save(path, { ...saved, pending: { id, sha256, md5 } });
+      const item = await client.uploads.createFromLocalFile({
         id,
-        sha256,
-        featured: current?.featured ?? page.featured,
-        bodyHash: bodyHash(page.body),
-      },
-    });
-    try {
-      const item = current
-        ? await client.items.update(id, {
-            body: page.body,
-            meta: { current_version: saved.importedVersion },
-          })
-        : await client.items.create({
-            ...page,
-            id,
-            item_type: { id: types.year_page, type: "item_type" },
+        localPath: path,
+        default_field_metadata: {
+          custom_data: { sv: { archivePath: path, archiveSha256: sha256 } },
+        },
+      });
+      if (item.md5 !== md5) throw Error("Changed upload: " + path);
+      save(path, uploadMapping(item, sha256, saved));
+    }
+  }
+
+  async function importPages() {
+    for (const { path, sha256, page, paths } of pages) {
+      let saved = snapshot[path];
+      const idToRecover = saved?.id ?? saved?.pending?.id;
+      const current =
+        records.find((r) => r.id === idToRecover) ??
+        records.find((r) => r.year === page.year);
+      if (saved?.id && current?.id !== saved.id)
+        throw Error("Missing CMS mapping for " + path);
+      const pending = saved?.pending;
+      if (
+        pending &&
+        current &&
+        current.id === pending.id &&
+        current.year === page.year &&
+        current.featured === pending.featured &&
+        version(current) !== saved.importedVersion &&
+        bodyHash(current.body) === pending.bodyHash
+      ) {
+        saved = mapping(current, pending.sha256);
+        save(path, saved);
+      }
+      if (current && version(current) !== saved?.importedVersion) {
+        conflict(path, current, saved);
+        continue;
+      }
+      const blocked = changes.conflicts.find((c) => paths.has(c.path));
+      if (blocked) {
+        changes.conflicts.push({ ...blocked, path, dependency: blocked.path });
+        continue;
+      }
+      if (current) {
+        const linked = new Set();
+        for (const node of descendants(current.body.document)) {
+          if (node.type !== "inlineBlock") continue;
+          const { original, thumbnail } = node.item.attributes;
+          linked.add(original?.upload_id);
+          linked.add(thumbnail?.upload_id);
+        }
+        if (
+          saved.importedSha256 === sha256 &&
+          [...paths].every(
+            (key) => !replaced.has(key) && linked.has(snapshot[key]?.id),
+          )
+        ) {
+          changes.skips.push({ path, id: current.id });
+          continue;
+        }
+        changes.updates.push({ path, id: current.id });
+      } else changes.creates.push(path);
+      if (!write) continue;
+      if (paths.size) {
+        const latest = await Array.fromAsync(
+          client.uploads.listPagedIterator(),
+        );
+        for (const key of paths) {
+          const entry = snapshot[key];
+          const upload = latest.find((u) => u.id === entry.id);
+          if (!upload) throw Error("Missing CMS mapping for " + key);
+          if (version(upload) === entry.importedVersion) continue;
+          changes.skips = changes.skips.filter((skip) => skip.path !== key);
+          conflict(key, upload, entry);
+        }
+        const changed = changes.conflicts.find((c) => paths.has(c.path));
+        if (changed) {
+          if (current) changes.updates.pop();
+          else changes.creates.pop();
+          changes.conflicts.push({
+            ...changed,
+            path,
+            dependency: changed.path,
           });
-      save(path, mapping(item, sha256));
-    } catch (error) {
-      if (!current || !error.findError?.("STALE_ITEM_VERSION")) throw error;
-      save(path, saved);
-      const latest = await client.items.find(id, { version: "current" });
-      changes.updates.pop();
-      conflict(path, latest, saved);
+          continue;
+        }
+      }
+      bindPictures(page, snapshot, types.picture_block);
+      const id =
+        current?.id ?? pending?.id ?? randomBytes(16).toString("base64url");
+      save(path, {
+        ...saved,
+        pending: {
+          id,
+          sha256,
+          featured: current?.featured ?? page.featured,
+          bodyHash: bodyHash(page.body),
+        },
+      });
+      try {
+        const item = current
+          ? await client.items.update(id, {
+              body: page.body,
+              meta: { current_version: saved.importedVersion },
+            })
+          : await client.items.create({
+              ...page,
+              id,
+              item_type: { id: types.year_page, type: "item_type" },
+            });
+        save(path, mapping(item, sha256));
+      } catch (error) {
+        if (!current || !error.findError?.("STALE_ITEM_VERSION")) throw error;
+        save(path, saved);
+        const latest = await client.items.find(id, { version: "current" });
+        changes.updates.pop();
+        conflict(path, latest, saved);
+      }
     }
   }
   return {

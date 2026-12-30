@@ -55,6 +55,10 @@ export function readOnlyClient(
  * @property {Collection<{}, UploadVersion>} uploads
  */
 
+export function version(item) {
+  return item.meta?.current_version ?? `${item.updated_at}:${item.md5}`;
+}
+
 /** @param {InventoryClient} client */
 async function versions(client) {
   const models = await client.itemTypes.list();
@@ -80,7 +84,7 @@ async function versions(client) {
   }
   for await (const file of client.uploads.listPagedIterator({}, paging)) {
     // Uploads have no record version ID. Include metadata edits and file replacements.
-    uploads.set(file.id, `${file.updated_at}:${file.md5}`);
+    uploads.set(file.id, version(file));
   }
   return { records, migrations, uploads, blocks };
 }
