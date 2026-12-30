@@ -48,7 +48,7 @@ HTML checksum. Both Year page versions stayed unchanged. GitHub Pages
 continues to serve the original archive.
 
 The local migration snapshot tracks the excerpts by their converted content
-hashes. The full archive dry run therefore plans two Article updates. Review
+hashes. The original text pilot planned two Article updates. Review
 those before importing complete pages. The pre-existing 1944 edit remains
 protected.
 
@@ -91,6 +91,26 @@ of all 13 tables in reading order against the isolated build. It also checks
 a gallery reorder, a banner heading edit and a missing chapter destination.
 In Chromium at 1440 and 390 CSS pixels the seven *Hans liv* thumbnails
 stayed in one row, both name illustrations stayed beside their text and the
-portrait retained its 250 × 270 image. At 390 pixels the three banner images
-shrink together to keep the names and dates under the pictures. The original
-table wraps the images onto separate lines at that width.
+portrait retained its 250 × 270 image. At 390 pixels the third banner image
+wraps to a second line, matching the original. The banner, portrait and
+all three *Hans liv* layouts matched their source dimensions at both widths.
+The 1960 gallery measured 354 × 61 instead of 354 × 59 at 390 pixels.
+The banner preserves the original spacing between names and dates. Check
+the alignment at both widths after changing a name or image width.
+
+### Published illustration check
+
+The [illustration migration](../schema/1798670534_illustrations.js) ran
+on project 241823, environment `main`. The published excerpts include
+`hansliv.html`, `emanuel6.html`, `6t3.html` and the extended `6t7.html`.
+The original contents excerpt remains published. The 1960 gallery and
+remaining banner variants were verified offline.
+
+Using the management API, we reversed the seven *Hans liv* images and
+removed the exclamation mark from the magenta chapter 7 banner heading.
+The isolated build with `ARCHIVE_ARTICLES=1 pnpm build` retained all eight
+HTML checksums while the edits were drafts. After publication it showed
+both edits, the linked thumbnails and the Ladykim, I61 and I20 bookmarks.
+Restoring and republishing reproduced the eight original checksums.
+The live inventory dry run found 13 records and 49 uploads, five planned
+Article updates and the protected 1944 edit. GitHub Pages was unchanged.

@@ -1,3 +1,4 @@
+import { layouts, mediaBlocks } from "../site/src/illustrations.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import sharp from "sharp";
@@ -32,12 +33,6 @@ async function picture(item, id) {
   };
 }
 
-const types = {
-  gallery_block: "GalleryBlockRecord",
-  image_with_text_block: "ImageWithTextBlockRecord",
-  banner_block: "BannerBlockRecord",
-};
-
 // Model the published response locally, keeping partial articles out of the CMS.
 export async function previewArticle(article) {
   const value = structuredClone(article.body);
@@ -60,7 +55,7 @@ export async function previewArticle(article) {
       });
     else if (item.model)
       target.push({
-        __typename: types[item.model],
+        __typename: layouts[item.model].type,
         id,
         pictures: await Promise.all(
           item.pictures.map((p, i) => picture(p, id + "-" + i)),
@@ -78,10 +73,9 @@ export async function buildPreview(articles, years = []) {
   const allYearPages = await Promise.all([year, ...years].map(previewArticle));
   const images = new Map();
   for (const { body } of [...allArticlePages, ...allYearPages]) {
-    for (const block of [...body.blocks, ...body.inlineBlocks]) {
-      for (const picture of block.pictures ?? [block])
-        for (const file of [picture.original, picture.thumbnail])
-          if (file) images.set(file.url, file.customData.archivePath);
+    for (const picture of mediaBlocks(body)) {
+      for (const file of [picture.original, picture.thumbnail])
+        if (file) images.set(file.url, file.customData.archivePath);
     }
   }
   process.env.ARCHIVE_ARTICLES = "1";

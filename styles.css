@@ -777,7 +777,7 @@ a:focus-visible {
   width: fit-content;
   max-width: 100%;
   margin: 0;
-  padding: 6px 4px;
+  padding: 6px 3px 7px;
 }
 .illustrations > .archive-picture {
   min-width: 0;
@@ -799,26 +799,26 @@ a:focus-visible {
 .illustration.banner {
   margin-inline: auto;
   flex-direction: column;
+  gap: 10px;
   align-items: stretch;
 }
 .banner .illustrations {
-  justify-content: center;
+  flex-wrap: wrap;
   align-items: end;
+  row-gap: 7px;
+}
+.banner figcaption > :last-child {
+  margin-bottom: 0.83em;
 }
 .content > .archive-picture.center.framed {
   border: 10px outset gray;
   outline: 1px inset gray;
   outline-offset: -13px;
-  padding: 42px 23px;
+  padding: 42px 23px 43px;
 }
 
-/* The original captions use nonbreaking spaces to line up dates and names. */
 @media (max-width: 490px) {
-  .banner figcaption p {
-    font-size: clamp(13px, 3.3vw, 16px);
-    word-spacing: -0.025em;
-  }
   .illustration.gallery figcaption {
-    max-width: 22%;
+    max-width: 21%;
   }
 }

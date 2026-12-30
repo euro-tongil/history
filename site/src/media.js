@@ -1,3 +1,4 @@
+import { mediaBlocks } from "./illustrations.js";
 import { fileURLToPath } from "node:url";
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
@@ -34,10 +35,7 @@ export async function publishMedia(pages, output, base) {
     return store(path, new Uint8Array(await response.arrayBuffer()));
   }
   for (const { year, filename, body } of pages) {
-    for (const block of [
-      ...(body.blocks ?? []),
-      ...(body.inlineBlocks ?? []),
-    ].flatMap((block) => block.pictures ?? [block])) {
+    for (const block of mediaBlocks(body)) {
       if (block.__typename === "SectionBlockRecord") continue;
       if (block.__typename === "DocumentBlockRecord") {
         block.href = await download(block.attachment);

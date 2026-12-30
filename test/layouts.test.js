@@ -169,14 +169,25 @@ test("published layouts preserve destinations and formatting across gallery and 
     .body.blocks.at(-1);
   gallery.pictures.reverse();
   const banner = allArticlePages[1].body.blocks.at(-1);
-  banner.description.value.document.children.at(-1).children[0].value =
+  const description = banner.description.value.document.children;
+  description.find((n) => n.type === "heading").children[0].value =
     "Edited heading";
+  const caption = description.find((n) => n.type === "paragraph").children[0];
+  caption.value = caption.value.replace("Uppenbarelsen!", "Uppenbarelsen?");
+  gallery.pictures[0].original.title = "Edited photo caption";
   await render();
   assert.match(
     await read("pages/hansliv.html"),
     /sf005.gif[^]*sf005tmb.gif[^]*hjh01.gif/,
   );
-  assert.match(await read("pages/6t7.html"), /text-magenta">Edited heading/);
+  assert.match(
+    await read("pages/hansliv.html"),
+    /sf005tmb.gif[^]*picture-caption">Edited photo caption/,
+  );
+  assert.match(
+    await read("pages/6t7.html"),
+    /Uppenbarelsen\?[^]*6t3.html#I20[^]*text-magenta">Edited heading/,
+  );
   allArticlePages.splice(
     allArticlePages.findIndex((a) => a.filename === "6t3.html"),
     1,

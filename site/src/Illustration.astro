@@ -1,14 +1,11 @@
 ---
 import { StructuredText } from "@datocms/astro/StructuredText/WithoutSyntaxHighlighting";
+import { layouts } from "./illustrations.js";
 import Picture from "./Picture.astro";
 import Span from "./Span.astro";
 import TextBlock from "./TextBlock.astro";
 const { block } = Astro.props;
-const layout = {
-  GalleryBlockRecord: "gallery",
-  ImageWithTextBlockRecord: "beside",
-  BannerBlockRecord: "banner",
-}[block.__typename];
+const layout = Object.values(layouts).find(({ type }) => type === block.__typename)?.className;
 ---
 <figure class:list={["illustration",layout]}>
   <div class="illustrations">

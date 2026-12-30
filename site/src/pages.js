@@ -1,3 +1,4 @@
+import { layouts } from "./illustrations.js";
 import { articleReferences } from "../../references.js";
 import { ApiError, executeQuery } from "@datocms/cda-client";
 
@@ -8,9 +9,9 @@ const bodyFields = (bookmarks = false) => /* GraphQL */ `
     value
     blocks {
       ...Picture
-      ${["GalleryBlockRecord", "ImageWithTextBlockRecord", "BannerBlockRecord"]
+      ${Object.values(layouts)
         .map(
-          (type) => `
+          ({ type }) => `
         ... on ${type} {
           __typename
           id
