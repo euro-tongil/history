@@ -55,6 +55,17 @@ export function articleReferences(articles) {
     const anchors = [];
     for (const node of descendants((body.value ?? body).document)) {
       if (node.type === "link") links.push({ from, raw: node.url });
+      if (node.type === "block") {
+        const item = body.value
+          ? body.blocks?.find((b) => b.id === node.item)
+          : node.item;
+        if (!item) throw new Error("Missing block in " + filename);
+        const description = item.description?.value ?? item.description;
+        if (description?.document) {
+          for (const child of descendants(description.document))
+            if (child.type === "link") links.push({ from, raw: child.url });
+        }
+      }
       if (node.type !== "inlineBlock") continue;
       const item = body.value ? inline.get(node.item) : node.item;
       if (!item) throw new Error("Missing inline block in " + filename);

@@ -37,7 +37,7 @@ export async function publishMedia(pages, output, base) {
     for (const block of [
       ...(body.blocks ?? []),
       ...(body.inlineBlocks ?? []),
-    ]) {
+    ].flatMap((block) => block.pictures ?? [block])) {
       if (block.__typename === "SectionBlockRecord") continue;
       if (block.__typename === "DocumentBlockRecord") {
         block.href = await download(block.attachment);

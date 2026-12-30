@@ -765,3 +765,60 @@ a:focus-visible {
 .picture-caption {
   text-align: center;
 }
+
+.illustration,
+.illustrations {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.illustration {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 4px;
+}
+.illustrations > .archive-picture {
+  min-width: 0;
+  margin: 0;
+}
+.illustration figcaption > :first-child {
+  margin-top: 0;
+}
+.illustration figcaption > :last-child {
+  margin-bottom: 0;
+}
+.illustration.beside figcaption {
+  flex: 1 1 auto;
+}
+.illustration.gallery figcaption {
+  flex: none;
+  max-width: 35%;
+}
+.illustration.banner {
+  margin-inline: auto;
+  flex-direction: column;
+  align-items: stretch;
+}
+.banner .illustrations {
+  justify-content: center;
+  align-items: end;
+}
+.content > .archive-picture.center.framed {
+  border: 10px outset gray;
+  outline: 1px inset gray;
+  outline-offset: -13px;
+  padding: 42px 23px;
+}
+
+/* The original captions use nonbreaking spaces to line up dates and names. */
+@media (max-width: 490px) {
+  .banner figcaption p {
+    font-size: clamp(13px, 3.3vw, 16px);
+    word-spacing: -0.025em;
+  }
+  .illustration.gallery figcaption {
+    max-width: 22%;
+  }
+}

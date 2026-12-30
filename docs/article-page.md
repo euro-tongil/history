@@ -59,3 +59,38 @@ Article page editing and publishing check with the Editor role. A fresh
 build from published content resolved all six chapter links uniquely.
 I52 reached the original heading, and all five HTML files matched their
 pre-edit checksums.
+
+## Illustration pilot (#10)
+
+In an Article or Year **Body**, insert one of these blocks.
+
+- **Image** — for the Swedenborg portrait, insert the image as a standalone
+  block, select Center and enable Show border.
+- **Image gallery** — drag whole Images into reading order to keep each
+  thumbnail with its destination. The 1960 gallery also has a formatted
+  Gallery caption beside the photos.
+- **Image with text** — choose one image and edit the passage beside it.
+  The two name explanations in *Hans liv* use this layout.
+- **Banner** — arrange the images above Caption and headings. Edit links
+  and heading colors there. Keep the chapter 7 link to `./6t3.html#I20`
+  and the Section bookmark at *Jesu kors.* in chapter 3.
+
+Each nested Image has the usual width, alternative text, title and click
+settings. When changing a photograph, replace its Legacy thumbnail too or
+clear it to generate a new thumbnail from the original.
+
+Run `node migration/articles.js --dry-run --layouts` to inspect the proposed
+excerpts. Run `node migration/articles.js --build --layouts` to render them
+in the local preview. The pilot includes eight *Principerna* banners,
+three *Hans liv* tables, the *Emanuel Swedenborg* portrait and the 1960
+gallery. It deliberately omits intervening prose. Never use these excerpts
+to overwrite complete pages.
+
+`node --test test/layouts.test.js` compares the text, image paths and links
+of all 13 tables in reading order against the isolated build. It also checks
+a gallery reorder, a banner heading edit and a missing chapter destination.
+In Chromium at 1440 and 390 CSS pixels the seven *Hans liv* thumbnails
+stayed in one row, both name illustrations stayed beside their text and the
+portrait retained its 250 × 270 image. At 390 pixels the three banner images
+shrink together to keep the names and dates under the pictures. The original
+table wraps the images onto separate lines at that width.

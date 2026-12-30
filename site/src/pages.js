@@ -6,7 +6,21 @@ import { ApiError, executeQuery } from "@datocms/cda-client";
 const bodyFields = (bookmarks = false) => /* GraphQL */ `
   body {
     value
-    blocks { ...Picture }
+    blocks {
+      ...Picture
+      ${["GalleryBlockRecord", "ImageWithTextBlockRecord", "BannerBlockRecord"]
+        .map(
+          (type) => `
+        ... on ${type} {
+          __typename
+          id
+          pictures { ...Picture }
+          description { value }
+        }
+      `,
+        )
+        .join("")}
+    }
     inlineBlocks {
       ...Picture
       ${bookmarks ? "... on SectionBlockRecord { __typename id bookmark }" : ""}

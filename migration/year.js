@@ -99,7 +99,7 @@ function inline(nodes, inherited) {
   return result;
 }
 
-function paragraph(nodes, { alignment, ...style }) {
+function paragraph(nodes, { alignment = undefined, ...style }) {
   const children = inline(nodes, style);
   if (children[0]?.type === "span")
     children[0].value = children[0].value.replace(/^ +/, "");
@@ -120,6 +120,67 @@ export function blocks(nodes, inherited = {}) {
       ? [{ type: "paragraph", children: markers }, ...[content].flat()]
       : content;
   });
+}
+
+// Table cells can mix bare inline runs with paragraphs and headings.
+function cellText(cell) {
+  const result = [];
+  let run = [];
+  function flush() {
+    const p = paragraph(run, {});
+    if (p.children.length) result.push(p);
+    run = [];
+  }
+  for (const child of cell.childNodes) {
+    if (/^(p|h[1-6])$/.test(child.tagName)) {
+      flush();
+      result.push(...blocks([child]));
+    } else run.push(child);
+  }
+  flush();
+  return result;
+}
+
+function illustration(table) {
+  const elements = (node) => node.childNodes.filter((n) => n.tagName);
+  const rows = elements(table)
+    .flatMap((group) => elements(group).map(elements))
+    .filter((row) => row.length);
+  const [first, ...rest] = rows;
+  const banner = rest.length > 0;
+  const pictures = [];
+  const text = [];
+  for (const cell of first) {
+    for (const p of cellText(cell)) {
+      if (p.children.some((n) => n.type === "inlineBlock")) {
+        for (const n of p.children) {
+          if (n.type === "span" && !n.value.trim()) continue;
+          if (!n.item?.original || text.length)
+            throw new Error("Unexpected image placement");
+          pictures.push(n.item);
+        }
+      } else text.push(p);
+    }
+  }
+  text.push(...rest.flat().flatMap(cellText));
+  if (!pictures.length) throw new Error("Expected an illustration");
+  if (pictures.length === 1 && !text.length) {
+    if (!attr(table, "class")?.includes("bordered-table"))
+      throw new Error("Unknown portrait style");
+    return { ...pictures[0], alignment: "center", framed: true };
+  }
+  const model = banner
+    ? "banner_block"
+    : pictures.length === 1
+      ? "image_with_text_block"
+      : "gallery_block";
+  return {
+    model,
+    pictures,
+    description: text.length
+      ? { schema: "dast", document: { type: "root", children: text } }
+      : null,
+  };
 }
 
 function block(node, inherited) {
@@ -157,6 +218,8 @@ function block(node, inherited) {
       };
     case "p":
       return paragraph(node.childNodes, style);
+    case "table":
+      return { type: "block", item: illustration(node) };
     case "hr":
       return { type: "thematicBreak" };
     default:

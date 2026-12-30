@@ -1,6 +1,7 @@
 ---
 import { StructuredText } from "@datocms/astro/StructuredText/WithoutSyntaxHighlighting";
 import Section from "../Section.astro";
+import Illustration from "../Illustration.astro";
 import Picture from "../Picture.astro";
 import DocumentLink from "../DocumentLink.astro";
 import { publishMedia } from "../media.js";
@@ -58,7 +59,7 @@ const base = import.meta.env.BASE_URL;
           {year && <h2 id={`i${year}`}>{year}</h2>}
           <StructuredText
             data={body}
-            blockComponents={{PictureBlockRecord: Picture}}
+            blockComponents={{PictureBlockRecord: Picture, GalleryBlockRecord: Illustration, ImageWithTextBlockRecord: Illustration, BannerBlockRecord: Illustration}}
             inlineBlockComponents={{SectionBlockRecord: Section, PictureBlockRecord: Picture, DocumentBlockRecord: DocumentLink}}
             nodeOverrides={{span: Span, paragraph: TextBlock, heading: TextBlock}}
           />

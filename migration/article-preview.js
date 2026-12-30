@@ -4,51 +4,84 @@ import sharp from "sharp";
 import { descendants } from "../references.js";
 import { convert } from "./year.js";
 
+async function image(src, alt = null) {
+  if (!/^\.\.\/assets\/images\/[\w.-]+\.(jpg|gif)$/i.test(src))
+    throw new Error("Unexpected pilot image " + src);
+  const path = src.slice(3);
+  const { width, height } = await sharp(path).metadata();
+  return {
+    id: path.split("/").at(-1),
+    url: "https://www.datocms-assets.com/" + path,
+    width,
+    height,
+    alt,
+    customData: { archivePath: path },
+  };
+}
+
+async function picture(item, id) {
+  return {
+    __typename: "PictureBlockRecord",
+    id,
+    framed: item.framed,
+    alignment: item.alignment,
+    displayWidth: item.display_width,
+    destination: item.destination,
+    original: await image(item.original, item.alt),
+    thumbnail: item.thumbnail ? await image(item.thumbnail) : null,
+  };
+}
+
+const types = {
+  gallery_block: "GalleryBlockRecord",
+  image_with_text_block: "ImageWithTextBlockRecord",
+  banner_block: "BannerBlockRecord",
+};
+
 // Model the published response locally, keeping partial articles out of the CMS.
 export async function previewArticle(article) {
   const value = structuredClone(article.body);
-  const inlineBlocks = [];
+  const inlineBlocks = [],
+    blocks = [];
   for (const node of descendants(value.document)) {
-    if (node.type !== "inlineBlock") continue;
-    const { bookmark, original, framed, display_width, alt, destination } =
-      node.item;
-    const id = article.filename + "-" + inlineBlocks.length;
+    if (node.type !== "inlineBlock" && node.type !== "block") continue;
+    const item = node.item;
+    const id =
+      (article.filename ?? article.year) +
+      "-" +
+      (inlineBlocks.length + blocks.length);
     node.item = id;
-    if (bookmark) {
-      inlineBlocks.push({ __typename: "SectionBlockRecord", id, bookmark });
-      continue;
-    }
-    if (!/^\.\.\/assets\/images\/[\w.-]+\.jpg$/i.test(original))
-      throw new Error("Unexpected pilot image " + original);
-    const path = original.slice(3);
-    const { width, height } = await sharp(path).metadata();
-    inlineBlocks.push({
-      __typename: "PictureBlockRecord",
-      id,
-      framed,
-      displayWidth: display_width,
-      destination,
-      original: {
+    const target = node.type === "block" ? blocks : inlineBlocks;
+    if (item.bookmark)
+      target.push({
+        __typename: "SectionBlockRecord",
         id,
-        url: "https://www.datocms-assets.com/" + path,
-        width,
-        height,
-        alt,
-        customData: { archivePath: path },
-      },
-    });
+        bookmark: item.bookmark,
+      });
+    else if (item.model)
+      target.push({
+        __typename: types[item.model],
+        id,
+        pictures: await Promise.all(
+          item.pictures.map((p, i) => picture(p, id + "-" + i)),
+        ),
+        description: item.description ? { value: item.description } : null,
+      });
+    else target.push(await picture(item, id));
   }
-  return { ...article, body: { value, inlineBlocks } };
+  return { ...article, body: { value, blocks, inlineBlocks } };
 }
 
-export async function buildPreview(articles) {
+export async function buildPreview(articles, years = []) {
   const allArticlePages = await Promise.all(articles.map(previewArticle));
   const year = convert(readFileSync("years/1944.html", "utf8"), "1944");
-  const allYearPages = [{ ...year, body: { value: year.body } }];
+  const allYearPages = await Promise.all([year, ...years].map(previewArticle));
   const images = new Map();
-  for (const article of allArticlePages) {
-    for (const { original } of article.body.inlineBlocks) {
-      if (original) images.set(original.url, original.customData.archivePath);
+  for (const { body } of [...allArticlePages, ...allYearPages]) {
+    for (const block of [...body.blocks, ...body.inlineBlocks]) {
+      for (const picture of block.pictures ?? [block])
+        for (const file of [picture.original, picture.thumbnail])
+          if (file) images.set(file.url, file.customData.archivePath);
     }
   }
   process.env.ARCHIVE_ARTICLES = "1";
