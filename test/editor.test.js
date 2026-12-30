@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import configure from "../schema/1798584760_textFormatting.js";
 import { buildClient } from "@datocms/cma-client-node";
 
-test("the editor offers the Swedish archive palette, sizes and alignment", async () => {
+test("the editor offers the archive palette, sizes and alignment", async () => {
   const requests = [];
   const client = buildClient({
     apiToken: "offline",
@@ -25,13 +25,13 @@ test("the editor offers the Swedish archive palette, sizes and alignment", async
   assert.deepEqual(
     customMarks.slice(0, 7).map((mark) => [mark.title, mark.css]),
     [
-      ["Röd", "color: #FF0000;"],
-      ["Grön", "color: #008000;"],
-      ["Blå", "color: #0000FF;"],
+      ["Red", "color: #FF0000;"],
+      ["Green", "color: #008000;"],
+      ["Blue", "color: #0000FF;"],
       ["Magenta", "color: #FF00FF;"],
-      ["Bladgrön", "color: #348017;"],
-      ["Lila", "color: #AA00FF;"],
-      ["Vinröd", "color: #990066;"],
+      ["Leaf green", "color: #348017;"],
+      ["Purple", "color: #AA00FF;"],
+      ["Wine red", "color: #990066;"],
     ],
   );
 
@@ -50,7 +50,7 @@ test("the editor offers the Swedish archive palette, sizes and alignment", async
   );
 });
 
-test("editors can insert Bild and link a document without losing body validators", async () => {
+test("the original media migration lets editors insert an image and link a document without losing body validators", async () => {
   const validators = {
     required: {},
     structured_text_blocks: { item_types: [] },
@@ -98,4 +98,101 @@ test("editors can insert Bild and link a document without losing body validators
         f.validators.extension.predefined_list === "document",
     ),
   );
+});
+
+test("English labels preserve stored values, rules and custom styles", async () => {
+  const { default: translate } =
+    await import("../schema/1798670532_englishEditorLabels.js");
+  const fields = {};
+  const models = {};
+  const plugin = {
+    package_name: "datocms-plugin-custom-text-styles",
+    parameters: {
+      customMarks: [{ slug: "text-red", title: "Röd", css: "color: #FF0000;" }],
+      customStyles: [{ slug: "text-left", title: "Vänster" }],
+    },
+  };
+  const menu = { item_type: { id: "year_page" }, label: "År" };
+  const client = {
+    itemTypes: {
+      async update(id, data) {
+        models[id] = data.name;
+        return { id };
+      },
+    },
+    menuItems: {
+      list: async () => [menu],
+      update: async (_, data) => Object.assign(menu, data),
+    },
+    fields: {
+      async find(key) {
+        if (key.endsWith("::body"))
+          return {
+            id: key,
+            field_type: "structured_text",
+            validators: { structured_text_blocks: { item_types: [] } },
+          };
+        return structuredClone(fields[key]);
+      },
+      create: async (id, data) => (fields[id + "::" + data.api_key] = data),
+      update: async (key, data) => (fields[key] = { ...fields[key], ...data }),
+    },
+    plugins: {
+      list: async () => [plugin],
+      update: async (_, data) => Object.assign(plugin, data),
+    },
+  };
+  client.itemTypes.create = async ({ api_key }) => ({ id: api_key });
+  const { default: createYear } =
+    await import("../schema/1798584759_createYearPage.js");
+  await createYear(client);
+  await media(client);
+  const before = structuredClone(fields);
+  await translate(client);
+  assert.deepEqual(models, {
+    year_page: "Year page",
+    picture_block: "Image",
+    document_block: "Document",
+  });
+  assert.equal(menu.label, "Year page");
+  assert.deepEqual(
+    Object.values(fields).map((field) => field.label),
+    [
+      "Year",
+      "Featured year",
+      "Body",
+      "Original",
+      "Legacy thumbnail",
+      "Width in pixels",
+      "Alignment",
+      "Show border",
+      "On click",
+      "External link",
+      "Document",
+    ],
+  );
+  assert.deepEqual(fields["year_page::year"].validators, {
+    required: {},
+    unique: {},
+    format: {
+      custom_pattern: "^[1-9][0-9]{3}$",
+      description: "Enter a four-digit year.",
+    },
+  });
+  assert.deepEqual(
+    fields["year_page::body"].validators,
+    before["year_page::body"].validators,
+  );
+  assert.deepEqual(
+    fields["picture_block::destination"].appearance.parameters.options,
+    [
+      { value: "none", label: "No link" },
+      { value: "enlarge", label: "Enlarge" },
+      { value: "external", label: "External link" },
+    ],
+  );
+  assert.deepEqual(plugin.parameters.customMarks, [
+    { slug: "text-red", title: "Red", css: "color: #FF0000;" },
+  ]);
+  assert.equal(plugin.parameters.customStyles[0].title, "Left");
 });

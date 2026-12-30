@@ -57,25 +57,33 @@ such as `/history/years/1944.html`. Run the build again after publishing.
 Neither command deploys anything. Stop the local server with
 `pnpm exec astro preview stop --root site`.
 
-## Så redigerar du en årssida
+## Edit a Year page
 
-1. Öppna **År** och skapa en ny sida. Ange ett fyrsiffrigt årtal i **År**.
-   Årtalet blir sidans rubrik och en del av webbadressen. Om året redan finns,
-   öppna den befintliga sidan.
-2. Välj **Markerat år** om året ska fortsätta att vara markerat i index när
-   nyare år publiceras.
-3. Skriv i **Innehåll**. Blanda stycken med och utan datum i den ordning du
-   vill att de ska visas. Skriv datumet direkt i texten.
-4. Spara ett utkast. Öppna det igen och kontrollera att texten ser rätt ut.
-   Både årtal och innehåll behövs för att spara.
-5. Publicera när texten är klar. Om du sparar fler ändringar som utkast visas
-   den senast publicerade texten tills du publicerar igen.
+The [English editor labels migration](../schema/1798670532_englishEditorLabels.js)
+ran on the primary environment. The project owner confirmed that the invited
+collaborator edited a Year page, saved and reopened the draft, and published
+it using the English controls.
+
+Write new archive content in Swedish and preserve existing passages in
+their original language.
+
+1. Open **Year page** and create a page. Enter a four-digit year in **Year**.
+   It becomes the heading and part of the URL. If the year already exists,
+   open the existing page instead.
+2. Select **Featured year** to keep the year highlighted in the index as
+   newer years appear.
+3. In **Body**, arrange dated and undated paragraphs in reading order.
+   Type dates directly into the text.
+4. Save a draft and reopen it to check the text. Both **Year** and **Body**
+   are required to save.
+5. Publish when ready. Later draft edits leave the last published version
+   visible until you publish again.
 
 ## Live verification on 2026-12-29 (UTC)
 
 The migration ran on Euro Tongil History (241823), primary environment
 `main`. A second dry run found no pending migrations. The API rejected a
-duplicate 2027 draft with `VALIDATION_UNIQUE` on År.
+duplicate 2027 draft with `VALIDATION_UNIQUE` on the year field.
 
 Using the management API, we saved and reopened a temporary Year page
 with dated and undated paragraphs. The published-only build excluded the
@@ -119,32 +127,30 @@ could save, reopen and publish a Year page in the DatoCMS editor.
 - Check actual records, collaborators, models, storage and bandwidth against
   the project's Free plan allowances, including the build requests.
 
-## Textfärg i 1944 års pilot
+## Inline color in the 1944 pilot
 
-I **Innehåll** kan du markera ett ord och välja **Röd**, **Grön**, **Blå**,
-**Magenta**, **Bladgrön**, **Lila** eller **Vinröd** i verktygsfältet.
-Håll pekaren över färgknapparna för att se namnen.
+Select a word in **Body** and choose **Red**, **Green**, **Blue**,
+**Magenta**, **Leaf green**, **Purple** or **Wine red** from the toolbar.
+Hover over a button to see its name.
 
-- Ta bort färgen genom att markera ordet och klicka på den aktiva färgen.
-- Byt färg genom att först ta bort den gamla och sedan välja den nya.
-  Knapparna fungerar oberoende av varandra. Gör likadant för textstorlek.
-- Välj **Vänster**, **Centrerad** eller **Marginaljusterad** för ett stycke
-  eller en rubrik.
+- To remove a color, select the word and click the active color.
+- To change colors, remove the old color before choosing another.
+  The buttons work independently. Follow the same steps for text size.
+- Choose **Left**, **Center** or **Justify** for a paragraph or heading.
 
-### Kontroll som redaktör
+### Check formatting as an editor
 
-1. Öppna 1944 och markera bara **Gil** i **Seon Gil Choi**. Välj Röd.
-   Spara utkastet, öppna det igen och kontrollera att hela namnet fortfarande
-   är i fetstil och att varken de andra orden eller kommatecknet har ändrats.
-2. Kör `pnpm build` och kontrollera att utkastet inte syns på testsidan.
-   Publicera i DatoCMS, bygg igen och öppna `/history/years/1944.html`
-   via `pnpm preview`.
-3. Upprepa med ordet **tortyr** i länken i sista stycket. Lämna
-   utropstecknet utanför markeringen. Följ länken och jämför adressen
-   med originalet. Kontrollera att länken öppnas i en ny flik.
-4. Byt färg och ta sedan bort färgen på båda orden. Spara, öppna igen,
-   publicera och bygg om efter varje ändring. Kontrollera att originalet
-   är återställt.
+1. Open 1944 and select only **Gil** in **Seon Gil Choi**. Choose **Red**.
+   Save and reopen the draft. Check that the entire name is still bold
+   and that the surrounding words and comma are unchanged.
+2. Run `pnpm build` and verify that the draft is absent from the test site.
+   Publish in DatoCMS, rebuild and open `/history/years/1944.html`
+   using `pnpm preview`.
+3. Repeat with **tortyr** in the link in the last paragraph. Leave the
+   exclamation mark outside the selection. Follow the link and check that
+   the original destination opens in a new tab.
+4. Change the color, then remove it from both words. Save, reopen, publish
+   and rebuild after each change. Verify that the original formatting returns.
 
 ## Reproduce the 1944 pilot
 
@@ -172,26 +178,27 @@ For subsequent inventory checks use
 The local snapshot maps years/1944.html to the imported record and version.
 Keep it when reconciling later edits. Run `pnpm build` after publication.
 
-## Bilder och dokument
+## Images and documents
 
-- Lägg till **Bild** i **Innehåll** på en egen rad eller mitt i ett stycke.
-  Välj **Original** och öppna filens metadata. Ange alternativtext och skriv
-  bildtexten i **Titel**. Lämna **Äldre miniatyr** tom för nya foton.
-- Ange bredd i pixlar, välj placering och markera **Visa ram** vid behov.
-  Välj **Ingen länk**, **Förstora** eller **Extern länk**. För en extern
-  länk måste du också fylla i hela adressen med https eller http.
-  Med **Förstora** blir bilden högst 320 pixlar bred om du utelämnar bredden.
-- Lägg till **Dokument** i ett stycke. Välj filen och ange länktexten i
-  **Titel**. Utan titel visas filnamnet.
-- Spara, öppna igen och publicera. Kontrollera efter nästa bygge att
-  bildtext och placering stämmer, att bilden öppnar rätt sida eller original
-  och att den hämtade filen går att öppna.
+- Add an **Image** in **Body** on its own line or within a paragraph.
+  Choose **Original** and open the file metadata. Enter alternative text
+  and use **Title** for the caption. Leave **Legacy thumbnail** empty
+  for new photos.
+- Enter the width in pixels, choose an alignment and select **Show border**
+  if needed. Choose **No link**, **Enlarge** or **External link**.
+  For an external link, enter the full HTTPS or HTTP URL. With **Enlarge**,
+  the image is at most 320 pixels wide if you leave the width blank.
+- Add a **Document** within a paragraph. Choose the file and enter the link
+  text in **Title**. If the title is empty, the filename appears instead.
+- Save, reopen and publish. After the next build, check the caption and
+  alignment, verify that the image opens the intended page or original
+  file, and open the downloaded document.
 
 ## 1974 media pilot
 
 Run `node migration/1974.js --dry-run` to see the image paths alongside
 the source hashes. Add `--snapshot .migration/snapshot.json` to resolve
-them to file fields for the Bild blocks. Both modes are read-only.
+them to file fields for the Image blocks. Both modes are read-only.
 The pilot upload used the repository path as
 `default_field_metadata.custom_data.sv.archivePath`. Preserve this metadata
 when replacing a file. New uploads without it use their ID and format.
