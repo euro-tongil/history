@@ -9,7 +9,52 @@ const query = /* GraphQL */ `
       featured
       body {
         value
+        blocks {
+          ...Picture
+        }
+        inlineBlocks {
+          ...Picture
+          ... on DocumentBlockRecord {
+            __typename
+            id
+            attachment {
+              id
+              url
+              format
+              customData
+              title
+              filename
+            }
+          }
+        }
       }
+    }
+  }
+  fragment Picture on PictureBlockRecord {
+    __typename
+    id
+    displayWidth
+    alignment
+    framed
+    destination
+    externalUrl
+    original {
+      id
+      url
+      format
+      customData
+      width
+      height
+      alt
+      title
+    }
+    thumbnail {
+      id
+      url
+      format
+      customData
+      width
+      height
     }
   }
 `;

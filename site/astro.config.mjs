@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, cp } from "node:fs/promises";
+import { basename } from "node:path";
 
 export default defineConfig({
   base: "/history/",
@@ -7,19 +8,34 @@ export default defineConfig({
   build: { format: "file" },
   integrations: [
     {
-      name: "archive-styles",
+      name: "archive-assets",
       hooks: {
+        "astro:config:setup": ({ config, updateConfig }) => {
+          updateConfig({
+            vite: {
+              define: {
+                "import.meta.env.ARCHIVE_OUTPUT": JSON.stringify(
+                  config.outDir.href,
+                ),
+              },
+            },
+          });
+        },
         "astro:build:done": async ({ dir }) => {
-          for (const file of [
-            "styles.css",
-            "assets/ffwp2.ico",
-            "assets/images/bakgrund.jpg",
-            "assets/images/marble.jpg",
-          ]) {
-            const target = new URL(file, dir);
-            await mkdir(new URL(".", target), { recursive: true });
-            await copyFile(new URL("../" + file, import.meta.url), target);
-          }
+          await copyFile(
+            new URL("../styles.css", import.meta.url),
+            new URL("styles.css", dir),
+          );
+          // Retain bookmarks to files outside the pilot. Published uploads win.
+          await cp(
+            new URL("../assets/", import.meta.url),
+            new URL("assets/", dir),
+            {
+              recursive: true,
+              force: false,
+              filter: (path) => !basename(path).startsWith("."),
+            },
+          );
         },
       },
     },

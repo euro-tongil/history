@@ -37,16 +37,19 @@ export function readOnlyClient(apiToken, request = fetch) {
 /**
  * @typedef {object} InventoryClient
  * @property {{ find(): Promise<{ name: string, id: string }> }} site
- * @property {{ list(): Promise<{ id: string, api_key: string }[]> }} itemTypes
+ * @property {{ list(): Promise<{ id: string, api_key: string, modular_block?: boolean }[]> }} itemTypes
  * @property {Collection<{ version: "current" }, RecordVersion>} items
  * @property {Collection<{}, UploadVersion>} uploads
  */
 
 /** @param {InventoryClient} client */
 async function versions(client) {
-  const tracker = (await client.itemTypes.list()).find(
-    (model) => model.api_key === "schema_migration",
+  const models = await client.itemTypes.list();
+  const blockTypes = new Set(
+    models.filter((m) => m.modular_block).map((m) => m.id),
   );
+  const blocks = new Map();
+  const tracker = models.find((model) => model.api_key === "schema_migration");
   const migrations = new Map();
   const records = new Map();
   const uploads = new Map();
@@ -55,6 +58,10 @@ async function versions(client) {
     { version: "current" },
     paging,
   )) {
+    if (blockTypes.has(item.item_type.id)) {
+      blocks.set(item.id, item.meta.current_version);
+      continue;
+    }
     const collection = item.item_type.id === tracker?.id ? migrations : records;
     collection.set(item.id, item.meta.current_version);
   }
@@ -62,7 +69,7 @@ async function versions(client) {
     // Uploads have no record version ID. Include metadata edits and file replacements.
     uploads.set(file.id, `${file.updated_at}:${file.md5}`);
   }
-  return { records, migrations, uploads };
+  return { records, migrations, uploads, blocks };
 }
 
 /** @param {InventoryClient} [client] */

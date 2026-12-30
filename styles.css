@@ -738,3 +738,30 @@ a:focus-visible {
 .image-border-8 {
   border: 8px solid;
 }
+
+.archive-picture {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.archive-picture.center,
+.archive-picture.right {
+  display: block;
+  width: fit-content;
+  margin-left: auto;
+}
+.archive-picture.center {
+  margin-right: auto;
+}
+.archive-picture.framed {
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid currentColor;
+}
+.archive-picture img,
+.picture-caption {
+  display: block;
+}
+.picture-caption {
+  text-align: center;
+}

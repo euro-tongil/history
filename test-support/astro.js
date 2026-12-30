@@ -1,9 +1,9 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 export async function isolatedSite(t) {
-  const outDir = await mkdtemp(join(tmpdir(), "history-"));
+  // Astro shares one prerender directory for all outputs outside the cwd.
+  const outDir = await mkdtemp(resolve(".migration-test-"));
   t.after(() => rm(outDir, { recursive: true, force: true }));
   const tokens = {
     DATOCMS_CDA_PUBLISHED_TOKEN: "test-published-only",

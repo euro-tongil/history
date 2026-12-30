@@ -17,7 +17,8 @@
     "@datocms/cda-client": "^0.3.2",
     "@datocms/cma-client-node": "^6.12.0",
     "astro": "^7.5.5",
-    "parse5": "^8.0.0"
+    "parse5": "^8.0.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "datocms": "^5.1.0"

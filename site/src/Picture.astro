@@ -1,0 +1,9 @@
+---
+const {block} = Astro.props;
+const {original,href,src,width,height,alignment,framed}=block;
+const Tag = href ? "a" : "span";
+---
+<span class:list={["archive-picture",alignment,{framed}]}>
+  <Tag href={href}><img src={src} width={width} height={height} alt={original.alt ?? ""} /></Tag>
+  {original.title && <span class="picture-caption">{original.title}</span>}
+</span>

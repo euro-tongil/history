@@ -1,0 +1,4 @@
+---
+const {block} = Astro.props;
+---
+<a href={block.href} download>{block.attachment.title || block.attachment.filename}</a>

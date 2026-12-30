@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { liveReport, readOnlyClient } from "../migration/live.js";
 
-function project({ tracking = false, editRecord = false, replaceUpload = false } = {}) {
+function project({
+  tracking = false,
+  editRecord = false,
+  replaceUpload = false,
+} = {}) {
   let recordsRead = 0;
   let uploadsRead = 0;
   return {
@@ -101,4 +105,26 @@ test("migration records count toward the plan without an archive mapping", async
   assert.equal(result.verification.records, 2);
   assert.equal(result.freePlan.records.projected, result.pages.length + 1);
   assert.equal(result.changes.conflicts[0].currentVersion, "2");
+});
+
+test("embedded pictures belong to their page and still participate in version checks", async () => {
+  const client = project();
+  client.itemTypes.list = async () => [
+    { id: "picture", api_key: "picture_block", modular_block: true },
+  ];
+  const pages = client.items.listPagedIterator;
+  let version = 1;
+  client.items.listPagedIterator = async function* (query) {
+    yield* pages(query);
+    yield {
+      id: "photo",
+      item_type: { id: "picture" },
+      meta: { current_version: String(version) },
+    };
+    if (version > 1) version++;
+  };
+  const result = await liveReport(snapshot, client);
+  assert.equal(result.verification.records, 1);
+  version = 2;
+  await assert.rejects(liveReport(snapshot, client), /versions changed/);
 });

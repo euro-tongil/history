@@ -171,3 +171,39 @@ For subsequent inventory checks use
 `pnpm migrate --dry-run --live --snapshot .migration/snapshot.json`.
 The local snapshot maps years/1944.html to the imported record and version.
 Keep it when reconciling later edits. Run `pnpm build` after publication.
+
+## Bilder och dokument
+
+- Lägg till **Bild** i **Innehåll** på en egen rad eller mitt i ett stycke.
+  Välj **Original** och öppna filens metadata. Ange alternativtext och skriv
+  bildtexten i **Titel**. Lämna **Äldre miniatyr** tom för nya foton.
+- Ange bredd i pixlar, välj placering och markera **Visa ram** vid behov.
+  Välj **Ingen länk**, **Förstora** eller **Extern länk**. För en extern
+  länk måste du också fylla i hela adressen med https eller http.
+  Med **Förstora** blir bilden högst 320 pixlar bred om du utelämnar bredden.
+- Lägg till **Dokument** i ett stycke. Välj filen och ange länktexten i
+  **Titel**. Utan titel visas filnamnet.
+- Spara, öppna igen och publicera. Kontrollera efter nästa bygge att
+  bildtext och placering stämmer, att bilden öppnar rätt sida eller original
+  och att den hämtade filen går att öppna.
+
+## 1974 media pilot
+
+Run `node migration/1974.js --dry-run` to see the image paths alongside
+the source hashes. Add `--snapshot .migration/snapshot.json` to resolve
+them to file fields for the Bild blocks. Both modes are read-only.
+The pilot upload used the repository path as
+`default_field_metadata.custom_data.sv.archivePath`. Preserve this metadata
+when replacing a file. New uploads without it use their ID and format.
+The build fetches published media and generates smaller previews locally.
+During migration it fills missing files from the repository for direct
+bookmarks, including documents outside the pilot.
+
+The media migration ran on project 241823, main. The management API pilot
+published 1974 with 24 image files and a temporary link to 6princip.pdf.
+At 390 and 1440 pixels all 11 thumbnail links matched their originals,
+the 524-pixel image shrank to 354 pixels on mobile, and the browser made
+no external requests. The downloaded PDF matched the original byte for byte.
+The temporary link was removed and the historical page republished.
+The Editor role permits upload and record actions on main. A separate
+collaborator session still needs to confirm the Swedish editing steps.

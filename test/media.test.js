@@ -1,0 +1,182 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { isolatedSite } from "../test-support/astro.js";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import sharp from "sharp";
+
+test("1974 imports the actual eleven thumbnail links and both inline photos", () => {
+  const { body, uploads } = JSON.parse(
+    execFileSync(process.execPath, ["migration/1974.js", "--dry-run"], {
+      encoding: "utf8",
+    }),
+  );
+  const images = body.document.children
+    .flatMap((n) => n.children ?? [])
+    .filter((n) => n.type === "inlineBlock")
+    .map((n) => n.item);
+  assert.equal(uploads.length, 24);
+  assert.equal(images.length, 13);
+  assert.equal(images[0].original, "assets/images/reagan_and_gordievsky.jpg");
+  assert.equal(images[1].display_width, 524);
+  for (let i = 1; i <= 11; i++) {
+    const image = images[i + 1];
+    assert.equal(image.original, `assets/images/k${i}.gif`);
+    assert.equal(image.thumbnail, `assets/images/k${i}tmb.gif`);
+    assert.equal(image.destination, "enlarge");
+    assert.equal(image.display_width, 50);
+  }
+});
+
+test("published pictures and downloads work entirely from the static archive", async (t) => {
+  const { outDir, render, read } = await isolatedSite(t);
+  const origin = "https://www.datocms-assets.com/241823/";
+  const file = (id, format, archivePath = null) => ({
+    id,
+    url: origin + id,
+    format,
+    customData: { archivePath },
+  });
+  const image = {
+    ...file("photo", "jpg"),
+    width: 600,
+    height: 300,
+    alt: "Årsmöte",
+    title: "Bildtext",
+  };
+  const block = {
+    __typename: "PictureBlockRecord",
+    id: "a",
+    original: image,
+    displayWidth: 120,
+    alignment: "center",
+    framed: true,
+    destination: "enlarge",
+  };
+  const blocks = [
+    block,
+    {
+      ...block,
+      id: "b",
+      destination: "external",
+      externalUrl: "https://example.org/",
+    },
+    { ...block, id: "c", destination: "none" },
+  ];
+  const inlineBlocks = [
+    {
+      ...block,
+      id: "d",
+      original: file("large", "gif", "assets/images/k1.gif"),
+      thumbnail: {
+        ...file("small", "gif", "assets/images/k1tmb.gif"),
+        width: 50,
+        height: 73,
+      },
+      displayWidth: 50,
+    },
+    {
+      __typename: "DocumentBlockRecord",
+      id: "e",
+      attachment: {
+        ...file("doc", "pdf", "assets/docs/År 1.pdf"),
+        title: "Hämta",
+      },
+    },
+  ];
+  const children = [
+    ...blocks.map(({ id }) => ({ type: "block", item: id })),
+    {
+      type: "paragraph",
+      children: inlineBlocks.map(({ id }) => ({
+        type: "inlineBlock",
+        item: id,
+      })),
+    },
+  ];
+  const body = {
+    blocks,
+    inlineBlocks,
+    value: { schema: "dast", document: { type: "root", children } },
+  };
+  const pdf = await readFile("assets/docs/6princip.pdf");
+  const bytes = new Map([
+    ["doc", pdf],
+    ["large", await readFile("assets/images/k1.gif")],
+    ["small", await readFile("assets/images/k1tmb.gif")],
+    [
+      "photo",
+      await sharp({
+        create: { width: 600, height: 300, channels: 3, background: "blue" },
+      })
+        .jpeg()
+        .toBuffer(),
+    ],
+  ]);
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url === "https://graphql.datocms.com/") {
+      assert.match(JSON.parse(init.body).query, /inlineBlocks/);
+      return Response.json({
+        data: { allYearPages: [{ year: "1974", body }] },
+      });
+    }
+    assert.ok(url.startsWith(origin));
+    assert.ok(!init?.headers?.authorization);
+    return new Response(bytes.get(url.slice(origin.length)));
+  });
+  await render();
+  const html = await read("years/1974.html");
+  assert.doesNotMatch(html, /datocms/);
+  assert.match(
+    html,
+    /href="\/history\/assets\/docs\/%C3%85r%201.pdf"[^>]*download[^>]*>Hämta/,
+  );
+  assert.deepEqual(await readFile(join(outDir, "assets/docs/År 1.pdf")), pdf);
+  assert.deepEqual(
+    await readFile(join(outDir, "assets/docs/uc in estonia 1998.docx")),
+    await readFile("assets/docs/uc in estonia 1998.docx"),
+  );
+  assert.match(
+    html,
+    /href="\/history\/assets\/images\/k1.gif"><img src="\/history\/assets\/images\/k1tmb.gif"/,
+  );
+  assert.match(html, /href="https:\/\/example.org\/"/);
+  assert.match(html, /alt="Årsmöte"/);
+  assert.match(html, /Bildtext/);
+  assert.match(html, /width="120" height="60"/);
+  assert.equal(html.match(/<a [^>]+><img/g).length, 3);
+  const [, original, thumb] = html.match(
+    /href="\/history\/(assets\/uploads\/[^"]+)"><img src="\/history\/([^"]+)"/,
+  );
+  assert.deepEqual(await readFile(join(outDir, original)), bytes.get("photo"));
+  assert.equal((await sharp(join(outDir, thumb)).metadata()).width, 120);
+});
+
+test("the 1974 draft uses the matching upload IDs even when the inventory is out of order", () => {
+  const run = (args, input = "") =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        ["migration/1974.js", "--dry-run", ...args],
+        { input, encoding: "utf8" },
+      ),
+    );
+  const snapshot = Object.fromEntries(
+    run([])
+      .uploads.reverse()
+      .map(({ path, sha256 }, i) => [
+        path,
+        { id: "file" + i, importedSha256: sha256 },
+      ]),
+  );
+  const result = run(["--snapshot", "-"], JSON.stringify(snapshot));
+  const pair = result.body.document.children
+    .flatMap((n) => n.children ?? [])
+    .find((n) => n.item?.destination === "enlarge").item;
+  assert.equal(pair.original.upload_id, snapshot["assets/images/k1.gif"].id);
+  assert.equal(
+    pair.thumbnail.upload_id,
+    snapshot["assets/images/k1tmb.gif"].id,
+  );
+});
