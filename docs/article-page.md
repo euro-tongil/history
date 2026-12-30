@@ -54,8 +54,8 @@ protected.
 
 ## Collaborator check
 
-One collaborator has the Editor role with edit and publish permissions on
-all models in `main`. An independent Article page check is still pending.
-As that editor, open **MESSIAS ÅTERKOMST**, change the I52 heading without
-changing the bookmark, save, reopen and publish. Follow the contents link
-in a fresh build. Restore and republish the original wording afterward.
+The project owner confirmed that the collaborator completed the independent
+Article page editing and publishing check with the Editor role. A fresh
+build from published content resolved all six chapter links uniquely.
+I52 reached the original heading, and all five HTML files matched their
+pre-edit checksums.
