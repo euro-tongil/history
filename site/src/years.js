@@ -30,6 +30,14 @@ const query = /* GraphQL */ `
       }
     }
   }
+  fragment ArchiveImage on ImageFileField {
+    id
+    url
+    format
+    customData
+    width
+    height
+  }
   fragment Picture on PictureBlockRecord {
     __typename
     id
@@ -39,22 +47,12 @@ const query = /* GraphQL */ `
     destination
     externalUrl
     original {
-      id
-      url
-      format
-      customData
-      width
-      height
+      ...ArchiveImage
       alt
       title
     }
     thumbnail {
-      id
-      url
-      format
-      customData
-      width
-      height
+      ...ArchiveImage
     }
   }
 `;

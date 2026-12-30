@@ -6,12 +6,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
 
-test("1974 imports the actual eleven thumbnail links and both inline photos", () => {
-  const { body, uploads } = JSON.parse(
-    execFileSync(process.execPath, ["migration/1974.js", "--dry-run"], {
-      encoding: "utf8",
-    }),
+const pilot = (args = [], input = "") =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      ["migration/1974.js", "--dry-run", ...args],
+      { input, stdio: "pipe", encoding: "utf8" },
+    ),
   );
+test("1974 imports the actual eleven thumbnail links and both inline photos", () => {
+  const { body, uploads } = pilot();
   const images = body.document.children
     .flatMap((n) => n.children ?? [])
     .filter((n) => n.type === "inlineBlock")
@@ -63,6 +67,7 @@ test("published pictures and downloads work entirely from the static archive", a
       externalUrl: "https://example.org/",
     },
     { ...block, id: "c", destination: "none" },
+    { ...block, id: "missing", destination: "external", externalUrl: "" },
   ];
   const inlineBlocks = [
     {
@@ -110,6 +115,7 @@ test("published pictures and downloads work entirely from the static archive", a
       await sharp({
         create: { width: 600, height: 300, channels: 3, background: "blue" },
       })
+        .withMetadata({ orientation: 6 })
         .jpeg()
         .toBuffer(),
     ],
@@ -144,33 +150,33 @@ test("published pictures and downloads work entirely from the static archive", a
   assert.match(html, /href="https:\/\/example.org\/"/);
   assert.match(html, /alt="Årsmöte"/);
   assert.match(html, /Bildtext/);
-  assert.match(html, /width="120" height="60"/);
+  assert.match(html, /class="archive-picture center framed"/);
+  assert.match(html, /aria-label="Förstora k1.gif"/);
+  assert.match(html, /width="120" height="240"/);
   assert.equal(html.match(/<a [^>]+><img/g).length, 3);
   const [, original, thumb] = html.match(
     /href="\/history\/(assets\/uploads\/[^"]+)"><img src="\/history\/([^"]+)"/,
   );
   assert.deepEqual(await readFile(join(outDir, original)), bytes.get("photo"));
-  assert.equal((await sharp(join(outDir, thumb)).metadata()).width, 120);
+  const preview = await sharp(join(outDir, thumb)).metadata();
+  assert.deepEqual([preview.width, preview.height], [120, 240]);
 });
 
 test("the 1974 draft uses the matching upload IDs even when the inventory is out of order", () => {
-  const run = (args, input = "") =>
-    JSON.parse(
-      execFileSync(
-        process.execPath,
-        ["migration/1974.js", "--dry-run", ...args],
-        { input, encoding: "utf8" },
-      ),
-    );
   const snapshot = Object.fromEntries(
-    run([])
+    pilot()
       .uploads.reverse()
       .map(({ path, sha256 }, i) => [
         path,
-        { id: "file" + i, importedSha256: sha256 },
+        {
+          id: "file" + i,
+          importedSha256: sha256,
+          importedVersion: "1",
+          currentVersion: "1",
+        },
       ]),
   );
-  const result = run(["--snapshot", "-"], JSON.stringify(snapshot));
+  const result = pilot(["--snapshot", "-"], JSON.stringify(snapshot));
   const pair = result.body.document.children
     .flatMap((n) => n.children ?? [])
     .find((n) => n.item?.destination === "enlarge").item;
@@ -178,5 +184,17 @@ test("the 1974 draft uses the matching upload IDs even when the inventory is out
   assert.equal(
     pair.thumbnail.upload_id,
     snapshot["assets/images/k1tmb.gif"].id,
+  );
+  const first = snapshot["assets/images/k1.gif"];
+  first.currentVersion = "2";
+  assert.throws(
+    () => pilot(["--snapshot", "-"], JSON.stringify(snapshot)),
+    /stale/,
+  );
+  first.currentVersion = "1";
+  first.id = snapshot["assets/images/k1tmb.gif"].id;
+  assert.throws(
+    () => pilot(["--snapshot", "-"], JSON.stringify(snapshot)),
+    /Duplicate/,
   );
 });

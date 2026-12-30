@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { convert } from "./year.js";
+import { report } from "./report.js";
 import { inventory } from "./inventory.js";
 
 const path = "years/1974.html";
@@ -34,16 +35,18 @@ if (
   throw new Error("Usage: node migration/1974.js --dry-run [--snapshot FILE]");
 if (file) {
   const snapshot = JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"));
-  for (const { path, sha256 } of uploads) {
-    const upload = snapshot[path];
-    if (!upload?.id || upload.importedSha256 !== sha256)
+  const matched = new Map(
+    report(archive, snapshot).changes.skips.map(({ path, id }) => [path, id]),
+  );
+  for (const { path } of uploads) {
+    if (!matched.has(path))
       throw new Error("Missing or stale mapping for " + path);
   }
   for (const { item } of pictures) {
-    item.original = { upload_id: snapshot[item.original].id, alt: item.alt };
+    item.original = { upload_id: matched.get(item.original), alt: item.alt };
     delete item.alt;
     if (item.thumbnail)
-      item.thumbnail = { upload_id: snapshot[item.thumbnail].id };
+      item.thumbnail = { upload_id: matched.get(item.thumbnail) };
   }
 }
 console.log(JSON.stringify({ ...page, uploads }));

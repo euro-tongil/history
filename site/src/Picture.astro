@@ -1,9 +1,15 @@
 ---
-const {block} = Astro.props;
-const {original,href,src,width,height,alignment,framed}=block;
+const { block } = Astro.props;
+const { original, href, src, width, height, alignment, framed } = block;
 const Tag = href ? "a" : "span";
+// Historical thumbnails often lack alt text. Keep their links identifiable.
+const label = href && !original.alt
+  ? block.destination === "enlarge"
+    ? "Förstora " + decodeURIComponent(href.split("/").at(-1))
+    : original.title || href
+  : undefined;
 ---
-<span class:list={["archive-picture",alignment,{framed}]}>
-  <Tag href={href}><img src={src} width={width} height={height} alt={original.alt ?? ""} /></Tag>
+<span class:list={["archive-picture", alignment, { framed }]}>
+  <Tag aria-label={label} href={href}><img src={src} width={width} height={height} alt={original.alt ?? ""} /></Tag>
   {original.title && <span class="picture-caption">{original.title}</span>}
 </span>

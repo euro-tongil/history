@@ -33,7 +33,7 @@ export async function publishMedia(years, output, base) {
     files.set(path, file.id);
     return store(path, new Uint8Array(await response.arrayBuffer()));
   }
-  for (const { body } of years) {
+  for (const { year, body } of years) {
     for (const block of [
       ...(body.blocks ?? []),
       ...(body.inlineBlocks ?? []),
@@ -45,9 +45,20 @@ export async function publishMedia(years, output, base) {
       const { original, thumbnail, destination, externalUrl } = block;
       const full = await download(original);
       if (destination === "external") {
-        if (!["https:", "http:"].includes(new URL(externalUrl).protocol))
-          throw new Error("Invalid external image link");
-        block.href = externalUrl;
+        if (
+          URL.canParse(externalUrl) &&
+          ["https:", "http:"].includes(new URL(externalUrl).protocol)
+        ) {
+          block.href = externalUrl;
+        } else {
+          console.warn(
+            "Missing or invalid external link for picture " +
+              block.id +
+              ", year " +
+              year +
+              ". Rendering without a link.",
+          );
+        }
       } else if (destination === "enlarge") block.href = full;
       const display = thumbnail ?? original;
       const width =
@@ -58,13 +69,15 @@ export async function publishMedia(years, output, base) {
       block.src = thumbnail ? await download(thumbnail) : full;
       if (!thumbnail && width < original.width) {
         const path = `assets/thumbnails/${encodeURIComponent(original.id)}-${width}.webp`;
-        const bytes = await sharp(
+        const { data, info } = await sharp(
           fileURLToPath(new URL(assetPath(original), output)),
         )
+          .autoOrient()
           .resize(width)
           .webp()
-          .toBuffer();
-        block.src = await store(path, bytes);
+          .toBuffer({ resolveWithObject: true });
+        block.height = info.height;
+        block.src = await store(path, data);
       }
     }
   }

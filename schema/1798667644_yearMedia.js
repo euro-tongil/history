@@ -54,7 +54,7 @@ module.exports = async (client) => {
       label: "Bredd i pixlar",
       field_type: "integer",
       validators: { number_range: { min: 1 } },
-      hint: "Lämna tomt för bildens naturliga bredd.",
+      hint: "Utan angiven bredd visas bilden i naturlig storlek, högst 320 pixlar bred vid Förstora.",
     },
     choice("alignment", "Placering", {
       left: "Vänster",
