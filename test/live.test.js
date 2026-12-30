@@ -128,3 +128,19 @@ test("embedded pictures belong to their page and still participate in version ch
   version = 2;
   await assert.rejects(liveReport(snapshot, client), /versions changed/);
 });
+
+test("the archive report accounts for retained pilot uploads", async () => {
+  const client = project();
+  const list = client.uploads.listPagedIterator;
+  client.uploads.listPagedIterator = async function* () {
+    yield* list();
+    yield { id: "old", updated_at: "old", md5: "file" };
+  };
+  const saved = structuredClone(snapshot);
+  saved["assets/ffwp2.ico"].previous = [
+    { id: "old", importedVersion: "old:file", importedSha256: "1".repeat(64) },
+  ];
+  const result = await liveReport(saved, client);
+  assert.equal(result.verification.uploads, 2);
+  assert.equal(result.changes.updates[0].id, "icon");
+});

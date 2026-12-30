@@ -6,12 +6,20 @@ import { report } from "./report.js";
 function printSummary(result) {
   const { counts, changes, repairs, unresolved, freePlan } = result;
   const check = result.verification;
-  console.log(`Dry run only. Destination: ${result.destination}.`);
+  console.log(
+    `${
+      result.mode === "write" ? "Draft import." : "Dry run only."
+    } Destination: ${result.destination}.`,
+  );
   if (check) {
     console.log(
       `Unchanged before and after: ${check.records} CMS records, ${check.uploads} uploads and their versions.`,
     );
-  } else console.log("No CMS requests.");
+  } else if (result.scope)
+    console.log(
+      "Changes cover the Year pilot. Counts and references cover the archive.",
+    );
+  else console.log("No CMS requests.");
   console.log(
     `Pages: ${counts.index} index, ${counts.year} years, ${counts.article} articles`,
   );
@@ -27,9 +35,16 @@ function printSummary(result) {
   for (const [action, entries] of Object.entries(changes)) {
     console.log(`${action}: ${entries.length}`);
   }
-  for (const { path, importedVersion, currentVersion } of changes.conflicts) {
+  for (const {
+    path,
+    dependency,
+    importedVersion,
+    currentVersion,
+  } of changes.conflicts) {
     console.log(
-      `  Protected: ${path} (CMS version ${importedVersion} → ${currentVersion})`,
+      `  Protected: ${path}${
+        dependency ? " depends on " + dependency : ""
+      } (CMS version ${importedVersion} → ${currentVersion})`,
     );
   }
   console.log(`\nProposed repairs (${repairs.length})`);
@@ -49,7 +64,9 @@ function printSummary(result) {
   console.log(`  Records: ${records.projected} / ${records.limit}`);
   console.log(`  Storage: ${mb} / ${storageBytes.limit / 1e6} MB`);
   console.log(
-    `  Assets per full uncached build: ${mb} MB (${bandwidth.monthlyLimitBytes / 1e9} GB monthly limit)`,
+    `  Assets per full uncached build: ${mb} MB (${
+      bandwidth.monthlyLimitBytes / 1e9
+    } GB monthly limit)`,
   );
   if (bandwidth.maxMonthlyAssetTransfers !== null) {
     console.log(
@@ -68,26 +85,43 @@ try {
   const { values } = parseArgs({
     options: {
       "dry-run": { type: "boolean" },
+      pilot: { type: "boolean" },
+      write: { type: "boolean" },
       live: { type: "boolean" },
       json: { type: "boolean" },
       snapshot: { type: "string" },
     },
   });
-  if (!values["dry-run"]) {
-    throw new Error(
-      "Usage: pnpm migrate --dry-run [--live] [--snapshot file.json] [--json]",
-    );
-  }
-  const snapshot =
-    values.snapshot === undefined
-      ? undefined
-      : JSON.parse(readFileSync(values.snapshot, "utf8"));
   let result;
-  if (values.live) {
-    const { liveReport } = await import("./live.js");
-    result = await liveReport(snapshot);
+  if (values.pilot) {
+    if (
+      !values.live ||
+      !values.snapshot ||
+      !!values.write === !!values["dry-run"]
+    )
+      throw Error(
+        "Usage: pnpm migrate --pilot --live --snapshot file.json (--dry-run | --write) [--json]",
+      );
+    const { pilotClient } = await import("./live.js");
+    const { importYears } = await import("./import.js");
+    result = await importYears({
+      client: pilotClient(values.write),
+      file: values.snapshot,
+      write: values.write,
+    });
   } else {
-    result = report(inventory(), snapshot);
+    if (!values["dry-run"] || values.write)
+      throw Error(
+        "Usage: pnpm migrate --dry-run [--live] [--snapshot file.json] [--json]. --write requires --pilot.",
+      );
+    const snapshot =
+      values.snapshot === undefined
+        ? undefined
+        : JSON.parse(readFileSync(values.snapshot, "utf8"));
+    if (values.live) {
+      const { liveReport } = await import("./live.js");
+      result = await liveReport(snapshot);
+    } else result = report(inventory(), snapshot);
   }
   if (values.json) console.log(JSON.stringify(result, null, 2));
   else printSummary(result);

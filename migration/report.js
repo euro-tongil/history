@@ -61,6 +61,16 @@ function planChanges({ pages, uploads }, snapshot = {}, live) {
       }
       if (ids.has(id)) throw new Error(`Duplicate CMS mapping for ${path}`);
       ids.add(id);
+      if (items === uploads)
+        for (const previous of entry.previous ?? []) {
+          if (
+            !previous.id ||
+            ids.has(previous.id) ||
+            (versions && !versions.has(previous.id))
+          )
+            throw Error("Invalid retained upload for " + path);
+          ids.add(previous.id);
+        }
       if (currentVersion !== importedVersion) {
         changes.conflicts.push({ path, id, importedVersion, currentVersion });
       } else if (sha256 === importedSha256) {

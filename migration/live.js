@@ -4,8 +4,7 @@ import { isDeepStrictEqual, parseEnv } from "node:util";
 import { inventory } from "./inventory.js";
 import { report } from "./report.js";
 
-function readToken() {
-  const name = "DATOCMS_CMA_READ_TOKEN";
+function readToken(name = "DATOCMS_CMA_READ_TOKEN") {
   if (process.env[name]) return process.env[name];
   const file = readFileSync(".env.local", "utf8");
   const token = parseEnv(file)[name];
@@ -13,9 +12,23 @@ function readToken() {
   return token;
 }
 
-export function readOnlyClient(apiToken, request = fetch) {
+export function pilotClient(write) {
+  return write
+    ? buildClient({
+        apiToken: readToken("DATOCMS_CMA_SCHEMA_TOKEN"),
+        environment: "main",
+      })
+    : readOnlyClient(readToken(), fetch, "main");
+}
+
+export function readOnlyClient(
+  apiToken,
+  request = fetch,
+  environment = undefined,
+) {
   return buildClient({
     apiToken,
+    environment,
     fetchFn(url, options) {
       if (options.method !== "GET") throw new Error("Dry run allows only GET");
       return request(url, { ...options, redirect: "error" });

@@ -19,7 +19,7 @@ pnpm test
 ```
 
 The command reads the archive locally and assumes an empty DatoCMS project by
-default. Offline runs make no network requests. There is no write mode. A successful
+default. Offline runs make no network requests. Archive-wide runs are read-only. A successful
 run can still list missing references. Review the proposed repairs and the
 unresolved items separately. Downloads count local documents only. External links, including documents,
 are recorded without fetching them.
@@ -88,3 +88,31 @@ counts `schema_migration` records toward the Free plan and checks their
 versions separately. They do not need source mappings. Live versions replace
 `currentVersion` in memory. The command stops on missing or duplicate mappings
 to avoid reporting existing content as new. Neither mode applies repairs.
+
+### Resume the Year page pilot
+
+Use the complete 1944 and 1974 converters and their 24 pictures to check the
+importer before expanding the rollout. The change list covers this pilot.
+Counts, proposed repairs and unresolved references cover the full archive.
+The pilot targets History (241823), environment `main`. It saves drafts only.
+
+```sh
+mkdir -p .migration
+pnpm migrate --pilot --live --snapshot .migration/snapshot.json --dry-run
+pnpm migrate --pilot --live --snapshot .migration/snapshot.json --write
+```
+
+The first command uses the GET-only token above. The second uses
+`DATOCMS_CMA_SCHEMA_TOKEN` with record and upload write access. Add `--json`
+for paths and versions. Keep one writer running at a time. Back up the snapshot
+and reuse the same file across runs. For a fresh pilot the file can be absent.
+Untracked matches are protected as conflicts. Review those manually before
+accepting a new baseline.
+
+After an interruption, repeat the pilot command. It checkpoints pending writes
+before contacting the CMS and reconciles them on restart. The dry run performs
+that reconciliation in memory. Resume before using the archive-wide report.
+Review conflicts before publishing. Record updates require the last imported
+version. Changed images use a new upload so published content and editorial
+metadata stay intact. The snapshot keeps earlier uploads for reuse on revert.
+Retained files use additional storage beyond the source archive estimate.
