@@ -205,5 +205,5 @@ At 390 and 1440 pixels all 11 thumbnail links matched their originals,
 the 524-pixel image shrank to 354 pixels on mobile, and the browser made
 no external requests. The downloaded PDF matched the original byte for byte.
 The temporary link was removed and the historical page republished.
-The Editor role permits upload and record actions on main. A separate
-collaborator session still needs to confirm the Swedish editing steps.
+The project owner confirmed that the collaborator completed the image
+and document checks with the Editor role, including independent publication.
