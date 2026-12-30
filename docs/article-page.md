@@ -33,10 +33,29 @@ Run `pnpm migrate --dry-run` for the whole archive's reference report.
 
 ## CMS verification
 
-Follow the [schema precautions](year-page.md) before applying
-[the migration](../schema/1798670533_articlePage.js). The existing Year-only
-build stays available until the schema is ready. After publishing test records
-and granting the delivery token read access, run `ARCHIVE_ARTICLES=1 pnpm build`.
-Check both Index links and repeat the I52 edit with the Editor role. Verify
-that a draft leaves the published heading intact and publication updates
-only the intended chapter. Keep production on the original archive.
+The [migration](../schema/1798670533_articlePage.js) ran on Euro Tongil
+History (241823), primary environment `main`. A second migration dry run
+found no pending scripts. DatoCMS contains published **excerpts** at
+`6tindex.html` and `6t7.html`, with ten bookmarks and the Blake image.
+Run `ARCHIVE_ARTICLES=1 pnpm build` to include them in the isolated build.
+
+The management API pilot removed the space before the question mark in the
+I52 heading. Saving and reopening the draft left all five published HTML
+files byte-identical. After publication all six contents links resolved
+uniquely, I52 reached the edited heading and only chapter 7 changed.
+Restoring and republishing the original wording reproduced every original
+HTML checksum. Both Year page versions stayed unchanged. GitHub Pages
+continues to serve the original archive.
+
+The local migration snapshot tracks the excerpts by their converted content
+hashes. The full archive dry run therefore plans two Article updates. Review
+those before importing complete pages. The pre-existing 1944 edit remains
+protected.
+
+## Collaborator check
+
+One collaborator has the Editor role with edit and publish permissions on
+all models in `main`. An independent Article page check is still pending.
+As that editor, open **MESSIAS ÅTERKOMST**, change the I52 heading without
+changing the bookmark, save, reopen and publish. Follow the contents link
+in a fresh build. Restore and republish the original wording afterward.
