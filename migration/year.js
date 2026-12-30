@@ -40,10 +40,21 @@ function format(node, inherited) {
   return next;
 }
 
+function bookmarks(node) {
+  const keys = new Set([
+    attr(node, "id"),
+    node.tagName === "a" && attr(node, "name"),
+  ]);
+  return [...keys]
+    .filter(Boolean)
+    .map((bookmark) => ({ type: "inlineBlock", item: { bookmark } }));
+}
+
 function inline(nodes, inherited) {
   const result = [];
   for (const node of nodes) {
     const style = format(node, inherited);
+    result.push(...bookmarks(node));
     if (node.nodeName === "#text" || node.tagName === "br") {
       const value =
         node.tagName === "br" ? "\n" : node.value.replace(/[ \t\r\n\f]+/g, " ");
@@ -77,6 +88,10 @@ function inline(nodes, inherited) {
         },
       });
     } else if (node.tagName === "a") {
+      if (attr(node, "href") === undefined) {
+        result.push(...inline(node.childNodes, style));
+        continue;
+      }
       const target = attr(node, "target");
       result.push({
         type: "link",
@@ -106,42 +121,56 @@ function paragraph(nodes, { alignment, ...style }) {
   };
 }
 
-function blocks(nodes, inherited = {}) {
+export function blocks(nodes, inherited = {}) {
   return nodes.flatMap((node) => {
-    if (node.nodeName === "#text" && !node.value.trim()) return [];
-    const style = format(node, inherited);
-    if (/^h[1-6]$/.test(node.tagName))
-      return {
-        ...paragraph(node.childNodes, style),
-        type: "heading",
-        level: Number(node.tagName[1]),
-      };
-    switch (node.tagName) {
-      case "center":
-      case "div":
-      case "font":
-      case "span":
-        return blocks(node.childNodes, style);
-      case "ul":
-      case "ol":
-        return {
-          type: "list",
-          style: node.tagName === "ol" ? "numbered" : "bulleted",
-          children: blocks(node.childNodes, style),
-        };
-      case "li":
-        return {
-          type: "listItem",
-          children: [paragraph(node.childNodes, style)],
-        };
-      case "p":
-        return paragraph(node.childNodes, style);
-      case "hr":
-        return { type: "thematicBreak" };
-      default:
-        throw new Error("Unsupported block: " + node.nodeName);
-    }
+    const markers = bookmarks(node);
+    const content = block(node, inherited);
+    return markers.length
+      ? [{ type: "paragraph", children: markers }, ...[content].flat()]
+      : content;
   });
+}
+
+function block(node, inherited) {
+  if (node.nodeName === "#text" && !node.value.trim()) return [];
+  const style = format(node, inherited);
+  if (/^h[1-6]$/.test(node.tagName))
+    return {
+      ...paragraph(node.childNodes, style),
+      type: "heading",
+      level: Number(node.tagName[1]),
+    };
+  switch (node.tagName ?? node.nodeName) {
+    case "#text":
+      return paragraph([node], style);
+    case "a":
+      if (attr(node, "href") !== undefined)
+        throw new Error("Unsupported standalone link");
+      return blocks(node.childNodes, style);
+    case "center":
+    case "div":
+    case "font":
+    case "span":
+      return blocks(node.childNodes, style);
+    case "ul":
+    case "ol":
+      return {
+        type: "list",
+        style: node.tagName === "ol" ? "numbered" : "bulleted",
+        children: blocks(node.childNodes, style),
+      };
+    case "li":
+      return {
+        type: "listItem",
+        children: [paragraph(node.childNodes, style)],
+      };
+    case "p":
+      return paragraph(node.childNodes, style);
+    case "hr":
+      return { type: "thematicBreak" };
+    default:
+      throw new Error("Unsupported block: " + node.nodeName);
+  }
 }
 
 export function convert(html, year) {

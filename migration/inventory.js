@@ -23,15 +23,16 @@ function source(path, kind, data = readFileSync(path)) {
 
 function readPage(path, kind) {
   const data = readFileSync(path);
-  const anchors = new Set();
+  const anchors = [];
   const references = [];
 
   function visit(node, enclosingLink) {
     const attrs = Object.fromEntries(
       (node.attrs ?? []).map(({ name, value }) => [name, value]),
     );
-    if (attrs.id) anchors.add(attrs.id);
-    if (node.tagName === "a" && attrs.name) anchors.add(attrs.name);
+    if (attrs.id) anchors.push(attrs.id);
+    if (node.tagName === "a" && attrs.name && attrs.name !== attrs.id)
+      anchors.push(attrs.name);
 
     if (attrs.href !== undefined) {
       const link = { kind: "link", raw: attrs.href };
@@ -49,7 +50,7 @@ function readPage(path, kind) {
   }
 
   visit(parse(data.toString("utf8")));
-  return { ...source(path, kind, data), anchors: [...anchors], references };
+  return { ...source(path, kind, data), anchors, references };
 }
 
 function readStylesheet() {
@@ -65,7 +66,7 @@ function readStylesheet() {
 
 // Resolve URLs like a browser, then check exact paths in the inventory.
 // This also avoids relying on the host filesystem's case sensitivity.
-function resolve(from, raw, targets) {
+export function resolve(from, raw, targets) {
   try {
     const url = new URL(raw, new URL(from, site));
     if (url.origin !== site.origin || !url.pathname.startsWith(site.pathname)) {
@@ -80,8 +81,11 @@ function resolve(from, raw, targets) {
     const target = targets.get(path);
     let status = "ok";
     if (!target) status = "missing-file";
-    else if (anchor && target.anchors && !target.anchors.includes(anchor)) {
-      status = "missing-anchor";
+    else if (anchor && target.anchors) {
+      const first = target.anchors.indexOf(anchor);
+      if (first === -1) status = "missing-anchor";
+      else if (first !== target.anchors.lastIndexOf(anchor))
+        status = "ambiguous-anchor";
     }
     return { path, anchor, targetKind: target?.kind, status };
   } catch {

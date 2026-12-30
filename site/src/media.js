@@ -10,7 +10,7 @@ function assetPath(file) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-export async function publishMedia(years, output, base) {
+export async function publishMedia(pages, output, base) {
   const files = new Map();
   async function store(path, bytes) {
     const target = new URL(path, output);
@@ -33,11 +33,12 @@ export async function publishMedia(years, output, base) {
     files.set(path, file.id);
     return store(path, new Uint8Array(await response.arrayBuffer()));
   }
-  for (const { year, body } of years) {
+  for (const { year, filename, body } of pages) {
     for (const block of [
       ...(body.blocks ?? []),
       ...(body.inlineBlocks ?? []),
     ]) {
+      if (block.__typename === "SectionBlockRecord") continue;
       if (block.__typename === "DocumentBlockRecord") {
         block.href = await download(block.attachment);
         continue;
@@ -54,8 +55,8 @@ export async function publishMedia(years, output, base) {
           console.warn(
             "Missing or invalid external link for picture " +
               block.id +
-              ", year " +
-              year +
+              ", page " +
+              (year ?? filename) +
               ". Rendering without a link.",
           );
         }

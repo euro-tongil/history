@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { buildClient } from "@datocms/cma-client-node";
 import createYearPage from "../schema/1798584759_createYearPage.js";
-import { publishedYears } from "../site/src/years.js";
+import { publishedPages } from "../site/src/years.js";
 
 const invalidYears = ["", "944", "0194", "1944 ", "1944.html", "19440", "../index"];
 
@@ -80,13 +80,13 @@ function page(year, text) {
 
 test("unavailable, incomplete or ambiguous published data stops the build", async () => {
   const query = (...allYearPages) =>
-    publishedYears("offline", async () =>
+    publishedPages("offline", async () =>
       Response.json({ data: { allYearPages } }),
     );
-  await assert.rejects(publishedYears(""), /Missing DATOCMS/);
+  await assert.rejects(publishedPages(""), /Missing DATOCMS/);
   await assert.rejects(query(), /No published/);
   await assert.rejects(
-    publishedYears("offline", async () =>
+    publishedPages("offline", async () =>
       Response.json({ data: { allYearPages: null } }),
     ),
     /No published/,
@@ -103,7 +103,7 @@ test("unavailable, incomplete or ambiguous published data stops the build", asyn
     /Missing published/,
   );
   await assert.rejects(
-    publishedYears("offline", async () => Response.json({ errors: [{}] })),
+    publishedPages("offline", async () => Response.json({ errors: [{}] })),
     /DatoCMS published query failed/,
   );
 });

@@ -1,21 +1,26 @@
 ---
 import { StructuredText } from "@datocms/astro/StructuredText/WithoutSyntaxHighlighting";
+import Section from "../Section.astro";
 import Picture from "../Picture.astro";
 import DocumentLink from "../DocumentLink.astro";
 import { publishMedia } from "../media.js";
 import Span from "../Span.astro";
 import TextBlock from "../TextBlock.astro";
 import Navigation from "../Navigation.astro";
-import { publishedYears } from "../years.js";
+import { publishedPages } from "../years.js";
 
 export async function getStaticPaths() {
-  const years = await publishedYears(process.env.DATOCMS_CDA_PUBLISHED_TOKEN);
-  await publishMedia(years, import.meta.env.ARCHIVE_OUTPUT, import.meta.env.BASE_URL);
+  const { years, articles } = await publishedPages(process.env.DATOCMS_CDA_PUBLISHED_TOKEN, fetch, process.env.ARCHIVE_ARTICLES === "1");
+  await publishMedia([...years, ...articles], import.meta.env.ARCHIVE_OUTPUT, import.meta.env.BASE_URL);
   return [
     {
       params: { path: undefined },
       props: { years: years.map(({ year, featured }) => ({ year, featured })) },
     },
+    ...articles.map(({filename, title, language, body}) => ({
+      params: { path: `pages/${filename.slice(0, -5)}` },
+      props: { article: { title, language }, body },
+    })),
     ...years.map(({ year, body }, i) => ({
       params: { path: `years/${year}` },
       props: {
@@ -28,15 +33,15 @@ export async function getStaticPaths() {
   ];
 }
 
-const { year, body, previous, next, years } = Astro.props;
-const title = year
+const { article, year, body, previous, next, years } = Astro.props;
+const title = article?.title ?? (year
   ? `Enighetsrörelsens historia - ${year}`
-  : "Enighetsrörelsens historia";
+  : "Enighetsrörelsens historia");
 const base = import.meta.env.BASE_URL;
 ---
 
 <!doctype html>
-<html lang="sv">
+<html lang={article?.language ?? "sv"}>
   <head>
     <meta charset="UTF-8" />
     <title>{title}</title>
@@ -46,15 +51,15 @@ const base = import.meta.env.BASE_URL;
     <link rel="stylesheet" href={base + "styles.css"} />
   </head>
   <body>
-    {year && <Navigation previous={previous} next={next} />}
+    {body && <Navigation article={article} previous={previous} next={next} />}
     <main class="content">
-      {year ? (
+      {body ? (
         <>
-          <h2 id={`i${year}`}>{year}</h2>
+          {year && <h2 id={`i${year}`}>{year}</h2>}
           <StructuredText
             data={body}
             blockComponents={{PictureBlockRecord: Picture}}
-            inlineBlockComponents={{PictureBlockRecord: Picture, DocumentBlockRecord: DocumentLink}}
+            inlineBlockComponents={{SectionBlockRecord: Section, PictureBlockRecord: Picture, DocumentBlockRecord: DocumentLink}}
             nodeOverrides={{span: Span, paragraph: TextBlock, heading: TextBlock}}
           />
         </>
@@ -73,6 +78,6 @@ const base = import.meta.env.BASE_URL;
         </>
       )}
     </main>
-    {year && <Navigation previous={previous} next={next} bottom />}
+    {body && <Navigation article={article} previous={previous} next={next} bottom />}
   </body>
 </html>
