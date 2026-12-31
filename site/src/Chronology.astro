@@ -1,15 +1,18 @@
 ---
 const { years, range } = Astro.props;
 const latest = years.at(-1).year;
+const base = import.meta.env.BASE_URL;
 ---
 <h1 class="text-center"><u>Enighetsrörelsens historia. {range}...</u></h1>
 <nav class="centered" aria-label="Årtal">
-  <p>{years.map(({ year, featured }, i) => (
-    <>
-      {i > 0 && (year.endsWith("9") && year >= "1949" ? <br /> : ", ")}
-      <a href={`${import.meta.env.BASE_URL}years/${year}.html`}>{year === "2013"
-        ? <u>{featured || year === latest ? <strong>{year}</strong> : year}</u>
-        : featured || year === latest ? <strong>{year}</strong> : year}</a>
-    </>
-  ))}, {Number(latest) + 1}</p>
+  <p>{years.map(({ year, featured }, i) => {
+    const label = featured || year === latest ? <strong>{year}</strong> : year;
+    const startsRow = year >= "1949" && year.endsWith("9");
+    return (
+      <>
+        {i > 0 && (startsRow ? <br /> : ", ")}
+        <a href={`${base}years/${year}.html`}>{year === "2013" ? <u>{label}</u> : label}</a>
+      </>
+    );
+  })}, {Number(latest) + 1}</p>
 </nav>

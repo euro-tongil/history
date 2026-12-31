@@ -13,8 +13,17 @@ import Navigation from "../Navigation.astro";
 import { publishedPages } from "../pages.js";
 
 export async function getStaticPaths() {
-  const { years, articles, indexPage } = await publishedPages(process.env.DATOCMS_CDA_PUBLISHED_TOKEN, fetch, process.env.ARCHIVE_ARTICLES === "1", process.env.ARCHIVE_INDEX === "1");
-  await publishMedia([...years, ...articles, ...(indexPage ? [indexPage] : [])], import.meta.env.ARCHIVE_OUTPUT, import.meta.env.BASE_URL);
+  const { years, articles, indexPage } = await publishedPages(
+    process.env.DATOCMS_CDA_PUBLISHED_TOKEN,
+    fetch,
+    {
+      articles: process.env.ARCHIVE_ARTICLES === "1",
+      index: process.env.ARCHIVE_INDEX === "1",
+    },
+  );
+  const pages = [...years, ...articles];
+  if (indexPage) pages.push(indexPage);
+  await publishMedia(pages, import.meta.env.ARCHIVE_OUTPUT, import.meta.env.BASE_URL);
   return [
     {
       params: { path: undefined },

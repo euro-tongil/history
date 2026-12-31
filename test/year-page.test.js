@@ -194,13 +194,37 @@ test("publishing 2027 moves the range, emphasis and both navigation bars", async
     (year) => page(year, year),
   );
   years.find((p) => p.year === "2013").featured = true;
-  const draft = page("2027", "Ny text");
-  let published = false;
+  // Keep the management and delivery APIs on the same isolated record.
+  let record;
+  const cms = buildClient({
+    apiToken: "offline",
+    async fetchFn(url, { method, body }) {
+      if (method === "POST" && url.endsWith("/items")) {
+        record = {
+          ...JSON.parse(body).data,
+          id: "new",
+          meta: { status: "draft" },
+        };
+      } else if (method === "PUT" && url.endsWith("/items/new/publish")) {
+        record.meta.status = "published";
+      } else throw new Error("Unexpected CMS request");
+      return Response.json({ data: record });
+    },
+  });
+  const draft = await cms.items.create({
+    item_type: { type: "item_type", id: "year_page" },
+    year: "2027",
+    featured: false,
+    body: page("2027", "Ny text").body.value,
+  });
   t.mock.method(globalThis, "fetch", async (_, init) => {
     const preview = new Headers(init.headers).has("x-include-drafts");
-    return Response.json({
-      data: { allYearPages: published || preview ? [...years, draft] : years },
-    });
+    const allYearPages = [...years];
+    if (preview || record.meta.status === "published") {
+      const { year, featured, body } = record.attributes;
+      allYearPages.push({ year, featured, body: { value: body } });
+    }
+    return Response.json({ data: { allYearPages } });
   });
   await render();
   const before = await read("index.html");
@@ -211,7 +235,7 @@ test("publishing 2027 moves the range, emphasis and both navigation bars", async
     (await read("years/2026.html")).match(/nav-disabled/g)?.length,
     2,
   );
-  published = true;
+  await cms.items.publish(draft.id);
   await render();
   const after = await read("index.html");
   assert.match(after, /1920 - 2027/);

@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { previewArticle } from "../migration/article-preview.js";
+import { isolatedSite } from "../test-support/astro.js";
+import { readFileSync } from "node:fs";
+
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -36,11 +41,6 @@ test("editors maintain one draftable Index with the Article formatting and bookm
   });
 });
 
-import { execFileSync } from "node:child_process";
-import { previewArticle } from "../migration/article-preview.js";
-import { isolatedSite } from "../test-support/astro.js";
-import { readFileSync } from "node:fs";
-
 test("the authored Index survives publication of a new Year page", async (t) => {
   const { render, read } = await isolatedSite(t);
   const source = JSON.parse(
@@ -69,15 +69,42 @@ test("the authored Index survives publication of a new Year page", async (t) => 
     },
   };
   const allYearPages = [{ year: "2026", body }];
-  process.env.ARCHIVE_INDEX = "1";
-  t.after(() => {
-    delete process.env.ARCHIVE_INDEX;
+  const chapter = await previewArticle({
+    filename: "6t6.html",
+    title: "Kapitel 6",
+    language: "sv",
+    body: {
+      schema: "dast",
+      document: {
+        type: "root",
+        children: [
+          {
+            type: "paragraph",
+            children: [
+              { type: "inlineBlock", item: { bookmark: "I64" } },
+              { type: "span", value: "Kapitel 6" },
+            ],
+          },
+        ],
+      },
+    },
   });
+  for (const key of ["ARCHIVE_INDEX", "ARCHIVE_ARTICLES"]) {
+    const previous = process.env[key];
+    process.env[key] = "1";
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (url.startsWith("https://www.datocms-assets.com/"))
       return new Response(readFileSync(new URL(url).pathname.slice(1)));
     assert.match(JSON.parse(init.body).query, /indexPage\s*\{/);
-    return Response.json({ data: { allYearPages, indexPage } });
+    assert.match(JSON.parse(init.body).query, /allArticlePages/);
+    return Response.json({
+      data: { allYearPages, indexPage, allArticlePages: [chapter] },
+    });
   });
   await render();
   const before = await read("index.html");
@@ -85,7 +112,10 @@ test("the authored Index survives publication of a new Year page", async (t) => 
   assert.match(before, /31 mars, 1848/);
   assert.match(before, /id="i1909"/);
   assert.match(before, /Referenser\/Vittnesbörd/);
-  assert.match(before, /href=".\/pages\/6t6.html#I64"/);
+  const [, path, bookmark] = before.match(
+    /href="\.\/(pages\/6t6\.html)#(I64)"/,
+  );
+  assert.ok((await read(path)).includes(`id="${bookmark}"`));
   assert.match(before, /chart2small.gif/);
   assert.doesNotMatch(before, /nav-bar|1920 - 2026/);
   allYearPages.push({ year: "2027", body });

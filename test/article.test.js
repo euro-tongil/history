@@ -175,7 +175,7 @@ test("publication rejects duplicate article paths and ambiguous bookmarks within
             allYearPages: [{ year: "1944", body: contents.body }],
           },
         }),
-      true,
+      { articles: true },
     );
   await assert.rejects(query(chapter, chapter), /duplicate article/);
   await assert.rejects(

@@ -50,7 +50,7 @@ const articleQuery = /* GraphQL */ `
   }
 `;
 
-const query = (articles, index) => /* GraphQL */ `
+const query = ({ articles = false, index = false }) => /* GraphQL */ `
   query PublishedPages {
     ${index ? `indexPage { ${bodyFields(true)} }` : ""}
     ${articles ? articleQuery : ""}
@@ -103,18 +103,14 @@ function requireBody(body, page) {
  * @typedef {{ filename: string, title: string, language: string, body: { value: DocumentValue, inlineBlocks?: {bookmark?: string}[] } }} ArticlePage
  * @param {string} token
  * @param {typeof fetch} [fetchFn]
+ * @param {{ articles?: boolean, index?: boolean }} [collections]
  */
-export async function publishedPages(
-  token,
-  fetchFn = fetch,
-  articles = false,
-  index = false,
-) {
+export async function publishedPages(token, fetchFn = fetch, collections = {}) {
   if (!token) throw new Error("Missing DATOCMS_CDA_PUBLISHED_TOKEN");
   try {
     /** @type {{ allYearPages: YearPage[] | null, allArticlePages?: ArticlePage[], indexPage?: Pick<ArticlePage, 'body'> | null }} */
     const { allYearPages, allArticlePages, indexPage } = await executeQuery(
-      query(articles, index),
+      query(collections),
       {
         token,
         includeDrafts: false,
@@ -135,7 +131,7 @@ export async function publishedPages(
       requireBody(body, year);
       seen.add(year);
     }
-    if (articles && !allArticlePages?.length)
+    if (collections.articles && !allArticlePages?.length)
       throw new Error("No published Article pages");
     for (const { filename, title, language, body } of allArticlePages ?? []) {
       if (!/^[a-z0-9][a-z0-9_-]*\.html$/.test(filename) || seen.has(filename))
@@ -154,7 +150,7 @@ export async function publishedPages(
           )
           .join("\n"),
       );
-    if (index) requireBody(indexPage?.body, "Index");
+    if (collections.index) requireBody(indexPage?.body, "Index");
     return { indexPage, years: allYearPages, articles: allArticlePages ?? [] };
   } catch (error) {
     // CDA errors also contain the request options, including the private token.

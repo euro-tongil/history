@@ -18,8 +18,11 @@ changes and publish the Index independently of Year pages.
 
 Run `node migration/index.js --dry-run` for the original authored content
 and historical Featured years. This writes nothing to DatoCMS. Once the
-Index record is published, use `ARCHIVE_INDEX=1 pnpm build` to include it
-in the isolated build. This mode fails if the published body is missing.
+Index record and linked Articles are published, run
+`ARCHIVE_INDEX=1 ARCHIVE_ARTICLES=1 pnpm build` to include both in the
+isolated build. Only published pages are available, so some authored links
+will be unavailable during the partial pilot. The build stops if the
+published Index body is missing.
 The default pilot build keeps working before the migration is applied.
 
 The offline publication test simulates a 2027 draft and publication.

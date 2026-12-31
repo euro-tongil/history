@@ -193,7 +193,7 @@ test("published layouts preserve destinations and formatting across gallery and 
     1,
   );
   await assert.rejects(
-    publishedPages("test", fetch, true),
+    publishedPages("test", fetch, { articles: true }),
     /6t3.html#I20.*missing-file/,
   );
 });
