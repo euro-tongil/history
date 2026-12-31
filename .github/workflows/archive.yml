@@ -30,6 +30,7 @@ jobs:
       - run: pnpm build
         env:
           ARCHIVE_MEDIA_CACHE: .migration/media
+          ARCHIVE_TRAFFIC: "1"
           ARCHIVE_INDEX: "1"
           ARCHIVE_ARTICLES: "1"
           DATOCMS_CDA_PUBLISHED_TOKEN: ${{ secrets.DATOCMS_CDA_PUBLISHED_TOKEN }}

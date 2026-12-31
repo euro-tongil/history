@@ -13,9 +13,35 @@ function assetPath(file) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
+async function retrieve(file, path) {
+  const cache = process.env.ARCHIVE_MEDIA_CACHE;
+  // DatoCMS supplies the MD5 of the original upload, independent of its URL.
+  const valid = (bytes) =>
+    createHash("md5").update(bytes).digest("hex") === file.md5;
+  const cached =
+    cache && /^[a-f0-9]{32}$/.test(file.md5) && join(cache, file.md5);
+  if (cached) {
+    const bytes = await readFile(cached).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (bytes && valid(bytes)) {
+      return { bytes, reused: true };
+    }
+  }
+  const response = await fetch(file.url, { redirect: "error" });
+  if (!response.ok) throw new Error("Cannot download " + path);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || (file.md5 && !valid(bytes)))
+    throw new Error("Invalid download for " + path);
+  if (cached) {
+    await mkdir(cache, { recursive: true });
+    await writeFile(cached, bytes);
+  }
+  return { bytes, reused: false };
+}
+
 export async function publishMedia(pages, output, base) {
   const files = new Map();
-  const cache = process.env.ARCHIVE_MEDIA_CACHE;
   let reused = 0;
   let transferred = 0;
   async function store(path, bytes) {
@@ -35,31 +61,10 @@ export async function publishMedia(pages, output, base) {
     if (new URL(file.url).origin !== "https://www.datocms-assets.com")
       throw new Error("Invalid upload host");
     files.set(path, file.id);
-    // DatoCMS supplies the MD5 of the original upload, independent of its URL.
-    const valid = (bytes) =>
-      createHash("md5").update(bytes).digest("hex") === file.md5;
-    const cached =
-      cache && /^[a-f0-9]{32}$/.test(file.md5) && join(cache, file.md5);
-    if (cached) {
-      const bytes = await readFile(cached).catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-      });
-      if (bytes && valid(bytes)) {
-        reused++;
-        return store(path, bytes);
-      }
-    }
-    const response = await fetch(file.url, { redirect: "error" });
-    if (!response.ok) throw new Error("Cannot download " + path);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!bytes.length || (file.md5 && !valid(bytes)))
-      throw new Error("Invalid download for " + path);
-    transferred += bytes.length;
-    if (cached) {
-      await mkdir(cache, { recursive: true });
-      await writeFile(cached, bytes);
-    }
-    return store(path, bytes);
+    const result = await retrieve(file, path);
+    if (result.reused) reused++;
+    else transferred += result.bytes.length;
+    return store(path, result.bytes);
   }
   for (const { year, filename, body } of pages) {
     for (const block of mediaBlocks(body)) {
