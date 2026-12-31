@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { isolatedSite } from "../test-support/astro.js";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 
 const pilot = (args = [], input = "") =>
@@ -120,16 +121,38 @@ test("published pictures and downloads work entirely from the static archive", a
         .toBuffer(),
     ],
   ]);
+  const cache = await mkdtemp(outDir + "-cache-");
+  t.after(() => rm(cache, { recursive: true, force: true }));
+  const previous = process.env.ARCHIVE_MEDIA_CACHE;
+  process.env.ARCHIVE_MEDIA_CACHE = cache;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ARCHIVE_MEDIA_CACHE;
+    else process.env.ARCHIVE_MEDIA_CACHE = previous;
+  });
+  let badDownload = false;
+  const downloads = [];
+  const checksum = (id) =>
+    createHash("md5").update(bytes.get(id)).digest("hex");
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (url === "https://graphql.datocms.com/") {
       assert.match(JSON.parse(init.body).query, /inlineBlocks/);
+      for (const asset of [
+        image,
+        inlineBlocks[0].original,
+        inlineBlocks[0].thumbnail,
+        inlineBlocks[1].attachment,
+      ])
+        asset.md5 = checksum(asset.id);
       return Response.json({
         data: { allYearPages: [{ year: "1974", body }] },
       });
     }
+    downloads.push(url);
     assert.ok(url.startsWith(origin));
     assert.ok(!init?.headers?.authorization);
-    return new Response(bytes.get(url.slice(origin.length)));
+    return new Response(
+      badDownload ? "stale" : bytes.get(url.slice(origin.length)),
+    );
   });
   await render();
   const html = await read("years/1974.html");
@@ -160,6 +183,21 @@ test("published pictures and downloads work entirely from the static archive", a
   assert.deepEqual(await readFile(join(outDir, original)), bytes.get("photo"));
   const preview = await sharp(join(outDir, thumb)).metadata();
   assert.deepEqual([preview.width, preview.height], [120, 240]);
+  assert.equal(downloads.length, 4);
+  downloads.length = 0;
+  await render();
+  assert.deepEqual(downloads, []);
+  bytes.set("large", await readFile("assets/images/k2.gif"));
+  badDownload = true;
+  await assert.rejects(render, /Invalid download/);
+  badDownload = false;
+  downloads.length = 0;
+  await render();
+  assert.deepEqual(downloads, [origin + "large"]);
+  assert.deepEqual(
+    await readFile(join(outDir, "assets/images/k1.gif")),
+    bytes.get("large"),
+  );
 });
 
 test("the 1974 draft uses the matching upload IDs even when the inventory is out of order", () => {

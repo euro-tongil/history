@@ -31,6 +31,7 @@ const bodyFields = (bookmarks = false) => /* GraphQL */ `
         attachment {
           id
           url
+          md5
           format
           customData
           title
@@ -63,6 +64,7 @@ const query = ({ articles = false, index = false }) => /* GraphQL */ `
   fragment ArchiveImage on ImageFileField {
     id
     url
+    md5
     format
     customData
     width
@@ -115,7 +117,14 @@ export async function publishedPages(token, fetchFn = fetch, collections = {}) {
         token,
         includeDrafts: false,
         excludeInvalid: true,
-        fetchFn,
+        async fetchFn(url, options) {
+          const response = await fetchFn(url, options);
+          if (process.env.ARCHIVE_MEDIA_CACHE) {
+            const bytes = await response.clone().arrayBuffer();
+            console.log("Published API response:", bytes.byteLength, "bytes");
+          }
+          return response;
+        },
       },
     );
     if (!allYearPages?.length) throw new Error("No published Year pages");

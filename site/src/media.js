@@ -1,6 +1,8 @@
 import { mediaBlocks } from "./illustrations.js";
 import { fileURLToPath } from "node:url";
-import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 
 function assetPath(file) {
@@ -13,6 +15,9 @@ function assetPath(file) {
 
 export async function publishMedia(pages, output, base) {
   const files = new Map();
+  const cache = process.env.ARCHIVE_MEDIA_CACHE;
+  let reused = 0;
+  let transferred = 0;
   async function store(path, bytes) {
     const target = new URL(path, output);
     await mkdir(new URL(".", target), { recursive: true });
@@ -29,10 +34,32 @@ export async function publishMedia(pages, output, base) {
     }
     if (new URL(file.url).origin !== "https://www.datocms-assets.com")
       throw new Error("Invalid upload host");
-    const response = await fetch(file.url);
-    if (!response.ok) throw new Error("Cannot download " + path);
     files.set(path, file.id);
-    return store(path, new Uint8Array(await response.arrayBuffer()));
+    // DatoCMS supplies the MD5 of the original upload, independent of its URL.
+    const valid = (bytes) =>
+      createHash("md5").update(bytes).digest("hex") === file.md5;
+    const cached =
+      cache && /^[a-f0-9]{32}$/.test(file.md5) && join(cache, file.md5);
+    if (cached) {
+      const bytes = await readFile(cached).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (bytes && valid(bytes)) {
+        reused++;
+        return store(path, bytes);
+      }
+    }
+    const response = await fetch(file.url, { redirect: "error" });
+    if (!response.ok) throw new Error("Cannot download " + path);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length || (file.md5 && !valid(bytes)))
+      throw new Error("Invalid download for " + path);
+    transferred += bytes.length;
+    if (cached) {
+      await mkdir(cache, { recursive: true });
+      await writeFile(cached, bytes);
+    }
+    return store(path, bytes);
   }
   for (const { year, filename, body } of pages) {
     for (const block of mediaBlocks(body)) {
@@ -80,4 +107,7 @@ export async function publishMedia(pages, output, base) {
       }
     }
   }
+  console.log(
+    `Archive media: ${transferred} bytes downloaded, ${reused} paths reused`,
+  );
 }

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node site/build.js",
+    "watch:pilot": "sh site/watch.sh",
     "preview": "astro preview --root site",
     "migrate": "node migration/cli.js",
     "test": "node --test"

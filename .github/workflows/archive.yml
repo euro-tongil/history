@@ -1,0 +1,40 @@
+name: Isolated archive
+on:
+  push:
+    branches: [pilot/published]
+permissions:
+  contents: read
+concurrency:
+  group: archive-pilot
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: .migration/media
+          key: media-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: media-v1-
+      - run: pnpm build
+        env:
+          ARCHIVE_MEDIA_CACHE: .migration/media
+          ARCHIVE_INDEX: "1"
+          ARCHIVE_ARTICLES: "1"
+          DATOCMS_CDA_PUBLISHED_TOKEN: ${{ secrets.DATOCMS_CDA_PUBLISHED_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history
+          path: site/dist/
+          if-no-files-found: error
