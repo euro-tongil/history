@@ -119,7 +119,7 @@ export async function publishedPages(token, fetchFn = fetch, collections = {}) {
         excludeInvalid: true,
         async fetchFn(url, options) {
           const response = await fetchFn(url, options);
-          if (process.env.ARCHIVE_MEDIA_CACHE) {
+          if (process.env.ARCHIVE_TRAFFIC === "1") {
             const bytes = await response.clone().arrayBuffer();
             console.log("Published API response:", bytes.byteLength, "bytes");
           }

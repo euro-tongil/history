@@ -7,6 +7,7 @@ share `<nav class="nav-bar">` navigation. Keep typography, responsive images,
 overflow, anchor offsets, and mobile spacing in these shared rules.
 
 See [Edit and publish a Year page](docs/year-page.md) for the isolated Astro build.
+See [Isolated publishing](docs/pilot-publishing.md) for the pilot watcher and build measurements.
 
 ## Migration dry run
 
