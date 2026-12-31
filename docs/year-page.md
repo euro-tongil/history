@@ -30,6 +30,27 @@ In a local build with the 93 archive years and a sample 2027, browser
 checks at 390 and 1366 pixels followed Index → 2026 → 2027 → 2026 → Index
 using both navigation bars. The Index fit both widths.
 
+### DatoCMS verification for #12
+
+On 2026-12-31 the Index migration ran in a temporary sandbox and then on
+Euro Tongil History (241823), `main`. The published Index matched the source
+text and link destinations, with two bookmarks and seven pictures backed by
+nine uploads. The published delivery API build included the two current
+Year pages, 1944 and 1974. GitHub Pages was unchanged.
+
+In the sandbox, an Index edit survived reopening while the published text
+stayed unchanged. The original text was restored and published. Saving and
+reopening a 2027 draft left 2026 emphasized and 2027 unlinked. Publishing
+2027 updated both navigation bars, moved the range and emphasis, preserved
+Featured years and the 2013 underline, and left 2028 unlinked. The authored
+Index HTML stayed identical. Both bars passed for every test year, including
+1933, 1934 and 1939. Browser checks passed at 390 and 1366 pixels.
+
+The delivery token only permitted primary reads. The isolated Astro builds
+combined published sandbox Year records from the management API with primary
+delivery data for the Index, Articles and matching pilot media. No permission
+changes were made. The temporary sandbox was removed after verification.
+
 ## Local checks
 
 Use Node.js 22.23.4 or newer and pnpm 10 from the repository root.
