@@ -32,7 +32,7 @@ jobs:
           ARCHIVE_MEDIA_CACHE: .migration/media
           ARCHIVE_INDEX: "1"
           ARCHIVE_ARTICLES: "1"
-          DATOCMS_CDA_PUBLISHED_TOKEN: ${{ secrets.DATOCMS_CDA_PUBLISHED_TOKEN }}
+          DATOCMS_CDA_PUBLISHED_TOKEN: invalid-test-credential
       - uses: actions/upload-artifact@v4
         with:
           name: history
