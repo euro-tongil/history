@@ -2,9 +2,30 @@
 
 [Issue #6](https://github.com/euro-tongil/history/issues/6) adds a Year page
 model and an isolated Astro build. The existing archive and GitHub Pages
-configuration stay in place. The build has a small index of published years
-so both navigation bars work. The original Index content and automatic
-latest-year emphasis belong to [#12](https://github.com/euro-tongil/history/issues/12).
+configuration stay in place. The [Index and navigation](https://github.com/euro-tongil/history/issues/12)
+use the same ordered set of published Year pages. Both navigation bars skip
+gaps. The first and last published years set the date range. The last year
+is automatically bold, followed by the next calendar year as plain text.
+Select **Featured year** to keep a year bold as newer years appear. The
+2013 link also keeps its historical underline.
+
+## Edit the Index
+
+After applying the [Index migration](../schema/1798670535_indexPage.js),
+open **Index → Body** to edit the introduction, early history, references and
+links. Leave the heading and year list out of Body. Save a draft to review
+changes and publish the Index independently of Year pages.
+
+Run `node migration/index.js --dry-run` for the original authored content
+and historical Featured years. This writes nothing to DatoCMS. Once the
+Index record is published, use `ARCHIVE_INDEX=1 pnpm build` to include it
+in the isolated build. This mode fails if the published body is missing.
+The default pilot build keeps working before the migration is applied.
+
+The offline publication test simulates a 2027 draft and publication.
+In a local build with the 93 archive years and a sample 2027, browser
+checks at 390 and 1366 pixels followed Index → 2026 → 2027 → 2026 → Index
+using both navigation bars. The Index fit both widths.
 
 ## Local checks
 

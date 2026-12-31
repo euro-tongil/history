@@ -8,16 +8,17 @@ import DocumentLink from "../DocumentLink.astro";
 import { publishMedia } from "../media.js";
 import Span from "../Span.astro";
 import TextBlock from "../TextBlock.astro";
+import Chronology from "../Chronology.astro";
 import Navigation from "../Navigation.astro";
 import { publishedPages } from "../pages.js";
 
 export async function getStaticPaths() {
-  const { years, articles } = await publishedPages(process.env.DATOCMS_CDA_PUBLISHED_TOKEN, fetch, process.env.ARCHIVE_ARTICLES === "1");
-  await publishMedia([...years, ...articles], import.meta.env.ARCHIVE_OUTPUT, import.meta.env.BASE_URL);
+  const { years, articles, indexPage } = await publishedPages(process.env.DATOCMS_CDA_PUBLISHED_TOKEN, fetch, process.env.ARCHIVE_ARTICLES === "1", process.env.ARCHIVE_INDEX === "1");
+  await publishMedia([...years, ...articles, ...(indexPage ? [indexPage] : [])], import.meta.env.ARCHIVE_OUTPUT, import.meta.env.BASE_URL);
   return [
     {
       params: { path: undefined },
-      props: { years: years.map(({ year, featured }) => ({ year, featured })) },
+      props: { body: indexPage?.body, years: years.map(({ year, featured }) => ({ year, featured })) },
     },
     ...articles.map(({filename, title, language, body}) => ({
       params: { path: `pages/${filename.slice(0, -5)}` },
@@ -36,9 +37,10 @@ export async function getStaticPaths() {
 }
 
 const { article, year, body, previous, next, years } = Astro.props;
+const range = years && `${years[0].year} - ${years.at(-1).year}`;
 const title = article?.title ?? (year
   ? `Enighetsrörelsens historia - ${year}`
-  : "Enighetsrörelsens historia");
+  : `Enighetsrörelsens historia ${range}...`);
 const base = import.meta.env.BASE_URL;
 const illustrations = Object.fromEntries(
   Object.values(layouts).map(({ type }) => [type, Illustration]),
@@ -56,33 +58,19 @@ const illustrations = Object.fromEntries(
     <link rel="stylesheet" href={base + "styles.css"} />
   </head>
   <body>
-    {body && <Navigation article={article} previous={previous} next={next} />}
+    {!years && <Navigation article={article} previous={previous} next={next} />}
     <main class="content">
-      {body ? (
-        <>
-          {year && <h2 id={`i${year}`}>{year}</h2>}
+      {years && <Chronology years={years} range={range} />}
+      {year && <h2 id={`i${year}`}>{year}</h2>}
+      {body && (
           <StructuredText
             data={body}
             blockComponents={{PictureBlockRecord: Picture, ...illustrations}}
             inlineBlockComponents={{SectionBlockRecord: Section, PictureBlockRecord: Picture, DocumentBlockRecord: DocumentLink}}
             nodeOverrides={{span: Span, paragraph: TextBlock, heading: TextBlock}}
           />
-        </>
-      ) : (
-        <>
-          <h1>{title}</h1>
-          <ul>
-            {years.map(({ year, featured }) => (
-              <li>
-                <a href={`${base}years/${year}.html`}>
-                  {featured ? <strong>{year}</strong> : year}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
     </main>
-    {body && <Navigation article={article} previous={previous} next={next} bottom />}
+    {!years && <Navigation article={article} previous={previous} next={next} bottom />}
   </body>
 </html>

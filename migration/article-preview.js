@@ -6,9 +6,9 @@ import { descendants } from "../references.js";
 import { convert } from "./year.js";
 
 async function image(src, alt = null) {
-  if (!/^\.\.\/assets\/images\/[\w.-]+\.(jpg|gif)$/i.test(src))
+  if (!/^\.\.?\/assets\/images\/[\w.-]+\.(jpg|gif)$/i.test(src))
     throw new Error("Unexpected pilot image " + src);
-  const path = src.slice(3);
+  const path = src.slice(src.indexOf("/") + 1);
   const { width, height } = await sharp(path).metadata();
   return {
     id: path.split("/").at(-1),

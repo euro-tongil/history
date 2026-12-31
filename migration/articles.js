@@ -1,18 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse } from "parse5";
-import { blocks } from "./year.js";
-import { anchorNames, articleReferences } from "../references.js";
-
-function markSections(node) {
-  const attrs = Object.fromEntries(
-    (node.attrs ?? []).map(({ name, value }) => [name, value]),
-  );
-  node.bookmarks = anchorNames(node.tagName, attrs).map((bookmark) => ({
-    type: "inlineBlock",
-    item: { bookmark },
-  }));
-  for (const child of node.childNodes ?? []) markSections(child);
-}
+import { blocks, markSections } from "./year.js";
+import { articleReferences } from "../references.js";
 
 const layouts = process.argv[3] === "--layouts";
 if (

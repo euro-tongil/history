@@ -7,7 +7,15 @@ import { buildClient } from "@datocms/cma-client-node";
 import createYearPage from "../schema/1798584759_createYearPage.js";
 import { publishedPages } from "../site/src/pages.js";
 
-const invalidYears = ["", "944", "0194", "1944 ", "1944.html", "19440", "../index"];
+const invalidYears = [
+  "",
+  "944",
+  "0194",
+  "1944 ",
+  "1944.html",
+  "19440",
+  "../index",
+];
 
 test("the schema requests unique years and validation on draft saves", async () => {
   const requests = [];
@@ -178,4 +186,65 @@ test("Astro serves the published version at the archive paths without credential
   await render();
   assert.match(await read("years/1935.html"), /<p>Ändrad text<\/p>/);
   assert.equal(request.mock.callCount(), 3);
+});
+
+test("publishing 2027 moves the range, emphasis and both navigation bars", async (t) => {
+  const { render, read } = await isolatedSite(t);
+  const years = ["1920", "1933", "1934", "1935", "1939", "2013", "2026"].map(
+    (year) => page(year, year),
+  );
+  years.find((p) => p.year === "2013").featured = true;
+  const draft = page("2027", "Ny text");
+  let published = false;
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    const preview = new Headers(init.headers).has("x-include-drafts");
+    return Response.json({
+      data: { allYearPages: published || preview ? [...years, draft] : years },
+    });
+  });
+  await render();
+  const before = await read("index.html");
+  assert.match(before, /1920 - 2026/);
+  assert.match(before, /<strong>2026<\/strong><\/a>, 2027/);
+  assert.doesNotMatch(before, /2027.html/);
+  assert.equal(
+    (await read("years/2026.html")).match(/nav-disabled/g)?.length,
+    2,
+  );
+  published = true;
+  await render();
+  const after = await read("index.html");
+  assert.match(after, /1920 - 2027/);
+  assert.match(
+    after,
+    /2026.html">2026<\/a>, <a href="\/history\/years\/2027.html"><strong>2027<\/strong><\/a>, 2028/,
+  );
+  assert.doesNotMatch(after, /2028.html/);
+  for (const html of [before, after]) {
+    assert.match(html, /<strong>1935<\/strong>/);
+    assert.match(html, /<u><strong>2013<\/strong><\/u>/);
+    assert.deepEqual(
+      [...html.matchAll(/years\/(\d+).html/g)].map((m) => m[1]),
+      html === before
+        ? years.map((p) => p.year)
+        : [...years.map((p) => p.year), "2027"],
+    );
+  }
+  for (const [year, target] of [
+    ["1935", "1939"],
+    ["1939", "1935"],
+    ["2026", "2027"],
+    ["2027", "2026"],
+  ]) {
+    assert.equal(
+      (await read("years/" + year + ".html")).split(
+        'href="./' + target + '.html"',
+      ).length,
+      3,
+    );
+  }
+  assert.equal(
+    (await read("years/2027.html")).match(/nav-disabled/g)?.length,
+    2,
+  );
 });

@@ -50,8 +50,9 @@ const articleQuery = /* GraphQL */ `
   }
 `;
 
-const query = (articles) => /* GraphQL */ `
+const query = (articles, index) => /* GraphQL */ `
   query PublishedPages {
+    ${index ? `indexPage { ${bodyFields(true)} }` : ""}
     ${articles ? articleQuery : ""}
     allYearPages(first: 300, orderBy: [year_ASC]) {
       year
@@ -103,12 +104,17 @@ function requireBody(body, page) {
  * @param {string} token
  * @param {typeof fetch} [fetchFn]
  */
-export async function publishedPages(token, fetchFn = fetch, articles = false) {
+export async function publishedPages(
+  token,
+  fetchFn = fetch,
+  articles = false,
+  index = false,
+) {
   if (!token) throw new Error("Missing DATOCMS_CDA_PUBLISHED_TOKEN");
   try {
-    /** @type {{ allYearPages: YearPage[] | null, allArticlePages?: ArticlePage[] }} */
-    const { allYearPages, allArticlePages } = await executeQuery(
-      query(articles),
+    /** @type {{ allYearPages: YearPage[] | null, allArticlePages?: ArticlePage[], indexPage?: Pick<ArticlePage, 'body'> | null }} */
+    const { allYearPages, allArticlePages, indexPage } = await executeQuery(
+      query(articles, index),
       {
         token,
         includeDrafts: false,
@@ -148,7 +154,8 @@ export async function publishedPages(token, fetchFn = fetch, articles = false) {
           )
           .join("\n"),
       );
-    return { years: allYearPages, articles: allArticlePages ?? [] };
+    if (index) requireBody(indexPage?.body, "Index");
+    return { indexPage, years: allYearPages, articles: allArticlePages ?? [] };
   } catch (error) {
     // CDA errors also contain the request options, including the private token.
     if (error instanceof ApiError) {

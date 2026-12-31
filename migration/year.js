@@ -1,3 +1,4 @@
+import { anchorNames } from "../references.js";
 import { parseFragment } from "parse5";
 import { colors, sizes, alignments } from "../formatting.js";
 
@@ -123,7 +124,7 @@ export function blocks(nodes, inherited = {}) {
 }
 
 // Table cells can mix bare inline runs with paragraphs and headings.
-function cellText(cell) {
+export function mixedBlocks(cell) {
   const result = [];
   let run = [];
   function flush() {
@@ -132,7 +133,7 @@ function cellText(cell) {
     run = [];
   }
   for (const child of cell.childNodes) {
-    if (/^(p|h[1-6])$/.test(child.tagName)) {
+    if (/^(p|h[1-6]|div|ul|ol|hr)$/.test(child.tagName)) {
       flush();
       result.push(...blocks([child]));
     } else run.push(child);
@@ -151,7 +152,7 @@ function illustration(table) {
   const pictures = [];
   const text = [];
   for (const cell of first) {
-    for (const p of cellText(cell)) {
+    for (const p of mixedBlocks(cell)) {
       if (p.children.some((n) => n.type === "inlineBlock")) {
         for (const n of p.children) {
           if (n.type === "span" && !n.value.trim()) continue;
@@ -162,7 +163,7 @@ function illustration(table) {
       } else text.push(p);
     }
   }
-  text.push(...rest.flat().flatMap(cellText));
+  text.push(...rest.flat().flatMap(mixedBlocks));
   if (!pictures.length) throw new Error("Expected an illustration");
   if (pictures.length === 1 && !text.length) {
     if (!attr(table, "class")?.includes("bordered-table"))
@@ -227,6 +228,18 @@ function block(node, inherited) {
   }
 }
 
+// The original Index also bolds 2026 solely because it was the latest year.
+export const featuredYears = [
+  "1920",
+  "1935",
+  "1954",
+  "1960",
+  "1992",
+  "2003",
+  "2006",
+  "2013",
+];
+
 export function convert(html, year) {
   const main = parseFragment(html).childNodes.find(
     (node) => "tagName" in node && node.tagName === "main",
@@ -246,10 +259,21 @@ export function convert(html, year) {
     nodes.shift();
   return {
     year,
-    featured: false,
+    featured: featuredYears.includes(year),
     body: {
       schema: "dast",
       document: { type: "root", children: blocks(nodes) },
     },
   };
+}
+
+export function markSections(node) {
+  const attrs = Object.fromEntries(
+    (node.attrs ?? []).map(({ name, value }) => [name, value]),
+  );
+  node.bookmarks = anchorNames(node.tagName, attrs).map((bookmark) => ({
+    type: "inlineBlock",
+    item: { bookmark },
+  }));
+  for (const child of node.childNodes ?? []) markSections(child);
 }
