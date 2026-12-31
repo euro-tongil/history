@@ -87,6 +87,13 @@ test("pilot predictions agree with writes, then every year and picture skips", a
   for (const key of ["changes", "repairs", "unresolved"])
     assert.deepEqual(result[key], plan[key]);
   assert.deepEqual([records.length, media.length], [2, 24]);
+  for (const { id } of [...records, ...media]) {
+    assert.match(id, /^[a-zA-Z0-9_-]{22}$/);
+    assert.match(
+      Buffer.from(id, "base64url").toString("hex"),
+      /^.{12}4...[89ab]/,
+    );
+  }
   const before = structuredClone([records, media]);
   assert.equal((await run(true)).changes.skips.length, 26);
   assert.deepEqual([records, media], before);
@@ -105,11 +112,26 @@ test("lost responses after an upload and a record save resume with identical con
   const plan = await run();
   assert.equal(plan.changes.skips.length, 25);
   assert.deepEqual((await run(true)).changes, plan.changes);
-  assert.deepEqual(media, clean.media);
+  // Separate imports get distinct UUIDs. Compare references by source path.
+  function byPath(records, media) {
+    const paths = new Map(
+      media.map((u) => [
+        u.id,
+        u.default_field_metadata.custom_data.sv.archivePath,
+      ]),
+    );
+    return JSON.parse(
+      JSON.stringify(
+        records.map((r) => r.body),
+        (key, value) => (key === "upload_id" ? paths.get(value) : value),
+      ),
+    );
+  }
   assert.deepEqual(
-    records.map((r) => r.body),
-    clean.records.map((r) => r.body),
+    media.map(({ id, ...rest }) => rest),
+    clean.media.map(({ id, ...rest }) => rest),
   );
+  assert.deepEqual(byPath(records, media), byPath(clean.records, clean.media));
   assert.equal((await run()).changes.skips.length, 26);
 });
 

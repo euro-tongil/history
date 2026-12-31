@@ -1,11 +1,23 @@
 import { buildBlockRecord } from "@datocms/cma-client-node";
-import { randomBytes, createHash } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { descendants } from "../references.js";
 import { version } from "./live.js";
 import { inventory } from "./inventory.js";
 import { report } from "./report.js";
 import { convert } from "./year.js";
+
+function entityId(previous) {
+  // DatoCMS accepts only URL-safe Base64 UUIDv4 identities.
+  if (
+    previous &&
+    /^.{12}4...[89ab]/.test(Buffer.from(previous, "base64url").toString("hex"))
+  )
+    return previous;
+  return Buffer.from(randomUUID().replaceAll("-", ""), "hex").toString(
+    "base64url",
+  );
+}
 
 function verifiedBytes(source) {
   const html = readFileSync(source.path);
@@ -241,11 +253,7 @@ export async function importYears({ client, file, write = false }) {
       // Uploads have no optimistic lock. Keep the published file intact and
       // switch the draft's references using the record version guard below.
       const bytes = verifiedBytes({ path, sha256 });
-      const id = createHash("sha256")
-        .update(path + "\0" + sha256)
-        .digest()
-        .subarray(0, 16)
-        .toString("base64url");
+      const id = entityId(pending?.sha256 === sha256 ? pending.id : undefined);
       const md5 = createHash("md5").update(bytes).digest("hex");
       save(path, { ...saved, pending: { id, sha256, md5 } });
       const item = await client.uploads.createFromLocalFile({
@@ -336,8 +344,7 @@ export async function importYears({ client, file, write = false }) {
         }
       }
       bindPictures(page, snapshot, types.picture_block);
-      const id =
-        current?.id ?? pending?.id ?? randomBytes(16).toString("base64url");
+      const id = current?.id ?? entityId(pending?.id);
       save(path, {
         ...saved,
         pending: {
